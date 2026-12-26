@@ -81,16 +81,21 @@ class MainWindow(QMainWindow):
         content_layout.addWidget(self._build_topbar())
 
         self.conversation = QWidget()
+        self.conversation.setStyleSheet("background: #0b1020;")
         self.conversation_layout = QVBoxLayout(self.conversation)
         self.conversation_layout.setContentsMargins(0, 8, 0, 8)
         self.conversation_layout.setSpacing(12)
         self.conversation_layout.addStretch(1)
-        self.conversation_layout.addWidget(self._build_hero())
+        self.conversation_layout.addWidget(
+            self._build_hero(), alignment=Qt.AlignmentFlag.AlignHCenter
+        )
         self.conversation_layout.addStretch(1)
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setStyleSheet("QScrollArea { background: #0b1020; border: 0; }")
+        scroll.viewport().setStyleSheet("background: #0b1020;")
         scroll.setWidget(self.conversation)
         content_layout.addWidget(scroll, 1)
         content_layout.addWidget(self._build_composer())
@@ -248,7 +253,11 @@ class MainWindow(QMainWindow):
         message.setWordWrap(True)
         column.addWidget(label)
         column.addWidget(message)
-        self.conversation_layout.insertWidget(self.conversation_layout.count() - 1, card)
+        self.conversation_layout.insertWidget(
+            self.conversation_layout.count() - 1,
+            card,
+            alignment=Qt.AlignmentFlag.AlignLeft,
+        )
 
     def _reset_conversation(self) -> None:
         while self.conversation_layout.count() > 0:
@@ -257,7 +266,9 @@ class MainWindow(QMainWindow):
             if widget is not None:
                 widget.deleteLater()
         self.conversation_layout.addStretch(1)
-        self.conversation_layout.addWidget(self._build_hero())
+        self.conversation_layout.addWidget(
+            self._build_hero(), alignment=Qt.AlignmentFlag.AlignHCenter
+        )
         self.conversation_layout.addStretch(1)
 
     def _show_unavailable(self, feature: str) -> None:
