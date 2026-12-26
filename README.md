@@ -2,17 +2,39 @@
 
 **An open-source hybrid AI desktop assistant.**
 
-Auralith is an early-stage project exploring a voice-first desktop assistant that can understand a user's intent, observe the active screen with permission, operate applications through visible and auditable actions, and verify the results.
+Auralith is an early-stage Windows desktop assistant project. Its long-term goal is to combine local-first AI, permission-based screen understanding, visible computer interaction, voice, browser workflows, and verified task execution.
 
-The initial target is **Windows 11**. The architecture is intended to support local models by default, with optional cloud providers.
+> **Development status:** Pre-alpha. The first desktop interface is now available; AI model integration and the other assistant capabilities are not implemented yet.
 
-> **Development status:** Pre-alpha. This repository is the project foundation, not a working JARVIS-like assistant yet. Features in the roadmap are goals, not current capabilities.
+## Current desktop preview
+
+The initial PySide6 desktop shell includes a dark hybrid dashboard/chat layout, navigation, a message composer, and explicit notices when planned features are not yet available. Messages are not sent to an AI model in this milestone.
+
+## Install and run on Windows
+
+Use Python 3.11 or newer:
+
+```powershell
+py -3.11 -m venv .venv
+.\\.venv\\Scripts\\Activate.ps1
+python -m pip install --upgrade pip
+pip install -e ".[dev,desktop]"
+pytest
+python -m auralith
+```
+
+If you already created the environment, activate it and run:
+
+```powershell
+pip install -e ".[desktop]"
+python -m auralith
+```
 
 ## Project goals
 
-- Local-first AI with replaceable model providers.
+- Local-first AI with replaceable model providers and optional cloud providers.
 - Screen understanding during an explicitly enabled session.
-- Visible computer interaction with permission checks.
+- Visible computer interaction with permission checks and verification.
 - Natural English and Egyptian Arabic voice interaction.
 - Browser and desktop-app workflows.
 - Tool-assisted mathematics, physics, and chemistry, with verification.
@@ -27,44 +49,18 @@ The initial target is **Windows 11**. The architecture is intended to support lo
 5. Recover safely from errors and report uncertainty.
 6. Keep private data and credentials out of source control.
 
-## Hardware and software
+## Architecture and roadmap
 
-The first development target is Windows 11 with Python 3.11 or newer. Local model performance depends heavily on the selected model and available memory/VRAM. Auralith will not require users to train a foundation model.
-
-## Planned architecture
-
-The application is being developed as independent components for the desktop UI, agent orchestration, model providers, vision, voice, computer interaction, browser automation, and scientific tools. See [Architecture](docs/ARCHITECTURE.md) and [Project specification](docs/PROJECT_SPECIFICATION.md).
-
-## Getting started
-
-This repository currently contains the project scaffold. Installation and runnable features will be documented as they become available. For contributors setting up the development environment:
-
-```powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -e ".[dev]"
-pytest
-```
-
-The initial application entry point is:
-
-```powershell
-python -m auralith
-```
+See [Architecture](docs/ARCHITECTURE.md), [Project specification](docs/PROJECT_SPECIFICATION.md), and [Roadmap](docs/ROADMAP.md). Features on the roadmap are goals, not current capabilities. No claim of parity with commercial frontier agents is made.
 
 ## Privacy and safety
 
 Screen capture, microphone access, file access, and computer control are sensitive capabilities. They must be opt-in, clearly indicated, and controllable by the user. Never commit API keys, tokens, private screen captures, recordings, or personal data. Read [Privacy](docs/PRIVACY.md) and [Security model](docs/SECURITY_MODEL.md).
 
-## Roadmap
-
-See [ROADMAP.md](docs/ROADMAP.md). The project will be built incrementally, with testable milestones. No claim of parity with commercial frontier agents is made.
-
 ## Contributing
 
-Contributions, bug reports, and thoughtful design feedback are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md) before participating.
+Contributions, bug reports, and thoughtful design feedback are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
 ## License
 
-Auralith is intended to be released under the MIT License. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).
