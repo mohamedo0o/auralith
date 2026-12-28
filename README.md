@@ -2,13 +2,23 @@
 
 **An open-source hybrid AI desktop assistant.**
 
-Auralith is an early-stage Windows desktop assistant project. Its long-term goal is to combine local-first AI, permission-based screen understanding, visible computer interaction, voice, browser workflows, and verified task execution.
+Auralith is an early-stage Windows desktop assistant project. Its long-term goal is to combine local-first AI, user-selected model providers, permission-based screen understanding, visible computer interaction, voice, browser workflows, verified task execution, and a dedicated cybersecurity workspace.
 
-> **Development status:** Pre-alpha. The first desktop interface is now available; AI model integration and the other assistant capabilities are not implemented yet.
+> **Development status:** Pre-alpha. The initial desktop interface is available; model integration and the other assistant capabilities are not implemented yet.
 
 ## Current desktop preview
 
 The initial PySide6 desktop shell includes a dark hybrid dashboard/chat layout, navigation, a message composer, and explicit notices when planned features are not yet available. Messages are not sent to an AI model in this milestone.
+
+## Project direction
+
+- **Your model, your choice:** local models, supported cloud APIs, and compatible custom endpoints.
+- **Different models for different work:** configure separate choices for everyday chat, CyberLab, coding, research, and background tasks.
+- **No provider lock-in:** Auralith does not require one AI company or model.
+- **Bring your own API key:** users create provider accounts and configure their own credentials.
+- **No payment intermediary:** users pay AI providers directly. Auralith does not process API payments, subscriptions, credits, or card details.
+- **CyberLab:** a planned workspace for security learning, CTFs, authorized web/API testing, vulnerability research, code review, and reporting.
+- **Local-first privacy:** no silent cloud fallback; users should know which provider receives each request.
 
 ## Install and run on Windows
 
@@ -16,7 +26,7 @@ Use Python 3.11 or newer:
 
 ```powershell
 py -3.11 -m venv .venv
-.\\.venv\\Scripts\\Activate.ps1
+.\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -e ".[dev,desktop]"
 pytest
@@ -30,32 +40,24 @@ pip install -e ".[desktop]"
 python -m auralith
 ```
 
-## Project goals
-
-- Local-first AI with replaceable model providers and optional cloud providers.
-- Screen understanding during an explicitly enabled session.
-- Visible computer interaction with permission checks and verification.
-- Natural English and Egyptian Arabic voice interaction.
-- Browser and desktop-app workflows.
-- Tool-assisted mathematics, physics, and chemistry, with verification.
-- Clear activity logs, privacy controls, and honest reporting when an action fails.
-
 ## Principles
 
 1. Complete tasks rather than merely describe steps.
 2. Verify outcomes instead of assuming actions succeeded.
 3. Make computer actions visible and auditable.
 4. Ask before destructive or consequential actions.
-5. Recover safely from errors and report uncertainty.
-6. Keep private data and credentials out of source control.
+5. Require clear authorization and scope for security testing.
+6. Never silently switch providers or send data to a cloud service.
+7. Recover safely from errors and report uncertainty.
+8. Keep private data and credentials out of source control.
 
 ## Architecture and roadmap
 
-See [Architecture](docs/ARCHITECTURE.md), [Project specification](docs/PROJECT_SPECIFICATION.md), and [Roadmap](docs/ROADMAP.md). Features on the roadmap are goals, not current capabilities. No claim of parity with commercial frontier agents is made.
+See [Architecture](docs/ARCHITECTURE.md), [Project specification](docs/PROJECT_SPECIFICATION.md), [Model providers](docs/MODEL_PROVIDERS.md), and [Roadmap](docs/ROADMAP.md). Features on the roadmap are goals, not current capabilities. No claim of parity with commercial frontier agents is made.
 
-## Privacy and safety
+## Privacy and security
 
-Screen capture, microphone access, file access, and computer control are sensitive capabilities. They must be opt-in, clearly indicated, and controllable by the user. Never commit API keys, tokens, private screen captures, recordings, or personal data. Read [Privacy](docs/PRIVACY.md) and [Security model](docs/SECURITY_MODEL.md).
+Screen capture, microphone access, file access, computer control, and security testing are sensitive capabilities. They must be opt-in, clearly indicated, scoped, and controllable by the user. Never commit API keys, tokens, private screen captures, recordings, or personal data. Read [Privacy](docs/PRIVACY.md) and [Security model](docs/SECURITY_MODEL.md).
 
 ## Contributing
 
