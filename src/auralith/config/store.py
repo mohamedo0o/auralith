@@ -56,7 +56,7 @@ class ConfigStore:
             raw_text = self.path.read_text(encoding="utf-8")
         except FileNotFoundError:
             return AuralithConfig()
-        except OSError as exc:
+        except (OSError, UnicodeError) as exc:
             raise ConfigLoadError(
                 f"Could not read configuration file '{self.path}': {exc}"
             ) from exc
