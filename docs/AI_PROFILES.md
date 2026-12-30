@@ -62,6 +62,30 @@ Users may create, edit, duplicate, disable, and delete custom profiles. The same
 
 A profile that is assigned as a workspace default or task-specific profile must be reassigned or have all affected assignments cleared before deletion. The UI must identify every affected workspace/task assignment and make the required resolution clear. Built-in templates must remain recoverable; resetting a built-in template must not silently invalidate workspace assignments. If reset changes a shared profile's configuration, disclose that it affects all assignments referencing it.
 
+## Configuration structure and validation
+
+The initial implementation uses one versioned JSON configuration document with separate collections for provider connections, profiles, and workspaces. Pydantic v2 models validate the document at the application boundary; invalid configuration must produce a clear, recoverable error rather than being silently overwritten.
+
+The root document contains:
+
+- `schema_version`: integer identifying the configuration schema version.
+- `global_default_profile_id`: optional profile ID; null until explicitly configured.
+- `provider_connections`: configured provider connection records.
+- `profiles`: reusable profile records.
+- `workspaces`: workspace records and their assignments.
+
+All persisted provider connection, profile, and workspace identities use UUIDs. References between records use those IDs and must be validated, including detection of missing or incompatible references.
+
+A provider connection record contains its UUID, adapter ID, user-facing name, endpoint/configuration, optional credential reference, and enabled state. It must not contain a plaintext API key or other secret.
+
+A profile record contains its UUID, display name, template ID (or custom-profile marker), provider connection ID, exact provider-scoped model ID, enabled state, generation settings, and required capabilities. Generation settings are validated against the selected adapter/model; only supported settings may be applied.
+
+A workspace record contains its UUID, name, optional default profile ID, and task-type-to-profile-ID assignments. These are references to shared profiles, not embedded profile copies.
+
+Privacy/data-flow classification is derived from the referenced provider connection and is not an independently editable profile field. Capability preferences/requirements are also distinct from capability verification: the profile declares what it requires, while the adapter/model verification record reports supported, unsupported, or unknown and records when it was last verified. Stale or absent verification must not be presented as current confirmation.
+
+The initial persistence format is JSON. Configuration writes should be safe against partial writes, and malformed or unsupported-version files must be surfaced with a recovery path. Schema migrations are explicit, versioned, and covered by tests. Pydantic v2 is already a project dependency; do not add a second validation framework for this milestone.
+
 ## Workspace defaults and deterministic routing
 
 Each workspace has an optional default profile. A workspace may also assign profiles to individual task types. A global default is optional and is used only if the user explicitly configures one. Profiles themselves are not workspace-owned and may be referenced by any number of workspaces.
@@ -168,11 +192,13 @@ Milestone 0.4 is not complete until automated tests and manual Windows checks ve
 
 ## Implementation sequence
 
-1. Finalize profile, provider-connection, assignment, and capability schemas with validation.
-2. Add versioned persistence and migrations.
-3. Add deterministic routing and capability validation with unit tests.
-4. Refactor the desktop UI to use the provider registry/router rather than constructing Ollama directly.
-5. Add provider connection management, profile management, workspace defaults, task assignments, and optional global default UI.
-6. Add manual Windows acceptance checks and document known limitations.
+The milestone is split into reviewable submilestones. Each stage must pass its focused tests before the next stage begins.
 
-Cloud provider adapters and CyberLab tool execution are separate milestones; this work must not imply either is already implemented.
+- **0.4a — Design:** agree on the configuration structure, lifecycle rules, routing precedence, and implementation order. This specification records the approved design.
+- **0.4b — Pydantic schemas:** implement and test versioned root, provider connection, profile, workspace, assignment, and capability-verification models, including invalid and dangling references.
+- **0.4c — JSON persistence:** implement safe load/save behavior and test round trips, invalid files, and interrupted/corrupt configuration handling.
+- **0.4d — Migrations:** implement explicit schema-version migrations and test supported older versions plus unsupported versions.
+- **0.4e — Profile router:** implement deterministic routing precedence and pre-dispatch connection/model/capability validation, with focused unit tests.
+- **0.4f — UI integration:** integrate the registry/router into the desktop UI, preserve responsive provider operations, and perform manual Windows acceptance checks.
+
+Cloud provider adapters and CyberLab tool execution are separate milestones; this work must not imply either is already implemented. No model download or paid API call is required for milestone 0.4 tests.
