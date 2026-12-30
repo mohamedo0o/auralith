@@ -365,9 +365,11 @@ class MainWindow(QMainWindow):
         selected = self.profile_picker.currentData()
         has_models = self.model_picker.count() > 0
         has_profile = selected is not None or self.runtime.config.global_default_profile_id is not None
-        self.default_profile_button.setEnabled(selected is not None)
-        self.send_button.setEnabled(has_models and has_profile and self._worker is None)
-        self.profile_picker.setEnabled(self.profile_picker.count() > 0)
+        idle = self._worker is None
+        self.default_profile_button.setEnabled(selected is not None and idle)
+        self.create_profile_button.setEnabled(has_models and idle)
+        self.send_button.setEnabled(has_models and has_profile and idle)
+        self.profile_picker.setEnabled(self.profile_picker.count() > 0 and idle)
 
     def _create_profile(self) -> None:
         if self.model_picker.count() == 0:
