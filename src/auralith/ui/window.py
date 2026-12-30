@@ -13,8 +13,8 @@ from PySide6.QtWidgets import (
     QComboBox,
     QFrame,
     QHBoxLayout,
-    QLabel,
     QInputDialog,
+    QLabel,
     QLineEdit,
     QMainWindow,
     QMessageBox,
@@ -347,7 +347,12 @@ class MainWindow(QMainWindow):
         self.profile_picker.clear()
         default_id = self.runtime.config.global_default_profile_id
         default_profile = next((p for p in self.runtime.config.profiles if p.id == default_id and p.enabled), None)
-        default_label = f"Global default: {default_profile.name}" if default_profile else "Use global default (not configured)"
+        if default_profile:
+            default_label = f"Global default: {default_profile.name}"
+        elif default_id is not None:
+            default_label = "Global default unavailable (profile disabled)"
+        else:
+            default_label = "Use global default (not configured)"
         self.profile_picker.addItem(default_label, None)
         for profile in self.runtime.config.profiles:
             if profile.enabled:
