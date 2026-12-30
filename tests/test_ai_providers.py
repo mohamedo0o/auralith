@@ -52,6 +52,12 @@ def test_ollama_lists_models_without_downloading_anything() -> None:
     assert [model.identifier for model in models] == ["example:latest"]
 
 
+def test_ollama_handles_empty_model_list_without_downloading() -> None:
+    provider = OllamaProvider()
+    with patch("auralith.ai.ollama.urlopen", return_value=FakeResponse({"models": []})):
+        assert provider.list_models() == []
+
+
 def test_ollama_chat_normalizes_response() -> None:
     provider = OllamaProvider()
     payload = {
