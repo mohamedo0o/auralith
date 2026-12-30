@@ -64,7 +64,7 @@ class TaskRequest:
 
 @dataclass(frozen=True)
 class ProviderModelStatus:
-    """Preflight result for one exact provider connection and model."""
+    """Preflight result; detail must be sanitized and safe to display to users."""
 
     connection_reachable: bool
     model_available: bool
