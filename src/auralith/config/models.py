@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from enum import StrEnum
 from typing import Literal
 from uuid import UUID
@@ -44,7 +45,7 @@ class CapabilityVerification(ConfigModel):
 
     provider_connection_id: UUID
     model_id: str = Field(min_length=1)
-    verified_at: str = Field(min_length=1)
+    verified_at: datetime
     capabilities: dict[Capability, CapabilityStatus] = Field(default_factory=dict)
 
 
