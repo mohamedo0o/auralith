@@ -198,7 +198,7 @@ class ProfileRouter:
         except Exception as exc:
             return self._failure(
                 RoutingErrorCode.PROVIDER_CHECK_FAILED,
-                f"Provider/model preflight failed: {exc}",
+                "The provider/model preflight check failed.",
             )
         if not status.connection_reachable:
             return self._failure(
@@ -227,6 +227,11 @@ class ProfileRouter:
             )
 
         current_time = now or datetime.now(timezone.utc)
+        if current_time.tzinfo is None or current_time.utcoffset() is None:
+            return self._failure(
+                RoutingErrorCode.CAPABILITY_VERIFICATION_STALE,
+                "The routing clock must provide a timezone-aware timestamp.",
+            )
         verified_at = verification.verified_at
         if verified_at.tzinfo is None or verified_at.utcoffset() is None:
             return self._failure(
