@@ -15,8 +15,8 @@ from auralith.config.models import (
 from auralith.config.store import ConfigLoadError, ConfigSaveError, ConfigStore
 
 __all__ = [
-    "AuralithConfig",
     "BUILTIN_PROFILE_TEMPLATES",
+    "AuralithConfig",
     "Capability",
     "CapabilityStatus",
     "CapabilityVerification",
