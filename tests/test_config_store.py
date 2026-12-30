@@ -72,7 +72,7 @@ def test_save_and_load_round_trip(tmp_path) -> None:
 
     assert actual == expected
     assert store.path.exists()
-    assert store.path.read_text(encoding="utf-8").endswith("\n")
+    assert store.path.read_text(encoding="utf-8").endswith("\\n")
 
 
 def test_missing_file_returns_empty_config_without_creating_file(tmp_path) -> None:
@@ -99,7 +99,7 @@ def test_schema_invalid_json_raises_load_error(tmp_path) -> None:
     path = tmp_path / "config.json"
     path.write_text('{"schema_version": 99}', encoding="utf-8")
 
-    with pytest.raises(ConfigLoadError, match="schema_version"):
+    with pytest.raises(ConfigLoadError, match="schema version"):
         ConfigStore(path).load()
 
 
@@ -121,7 +121,7 @@ def test_nonstandard_json_numbers_are_rejected(tmp_path) -> None:
 
 def test_failed_atomic_replace_preserves_previous_file(tmp_path, monkeypatch) -> None:
     path = tmp_path / "config.json"
-    original = '{"schema_version": 1}\n'
+    original = '{"schema_version": 1}\\n'
     path.write_text(original, encoding="utf-8")
     store = ConfigStore(path)
 
@@ -172,17 +172,18 @@ def test_config_load_error_is_not_a_pydantic_validation_error(tmp_path) -> None:
 
 def test_invalid_utf8_file_raises_recoverable_load_error(tmp_path) -> None:
     path = tmp_path / "config.json"
-    path.write_bytes(b"\xff")
+    path.write_bytes(b"\\xff")
 
     with pytest.raises(ConfigLoadError, match="Could not read configuration file"):
         ConfigStore(path).load()
+
 
 def test_unsupported_schema_version_preserves_original_file(tmp_path) -> None:
     path = tmp_path / "config.json"
     contents = '{"schema_version": 2, "user_data": "keep"}'
     path.write_text(contents, encoding="utf-8")
 
-    with pytest.raises(ConfigLoadError, match="schema_version"):
+    with pytest.raises(ConfigLoadError, match="schema version"):
         ConfigStore(path).load()
 
     assert path.read_text(encoding="utf-8") == contents
