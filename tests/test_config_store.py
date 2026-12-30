@@ -168,3 +168,11 @@ def test_config_load_error_is_not_a_pydantic_validation_error(tmp_path) -> None:
         ConfigStore(path).load()
 
     assert isinstance(error.value.__cause__, ValidationError)
+
+
+def test_invalid_utf8_file_raises_recoverable_load_error(tmp_path) -> None:
+    path = tmp_path / "config.json"
+    path.write_bytes(b"\\xff\\xfe")
+
+    with pytest.raises(ConfigLoadError, match="Could not read configuration file"):
+        ConfigStore(path).load()
