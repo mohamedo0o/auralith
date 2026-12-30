@@ -162,7 +162,7 @@ def test_invalid_mutated_model_is_not_written(tmp_path) -> None:
 
 def test_config_load_error_is_not_a_pydantic_validation_error(tmp_path) -> None:
     path = tmp_path / "config.json"
-    path.write_text('{"schema_version": 2}', encoding="utf-8")
+    path.write_text('{"schema_version": 1, "unexpected": true}', encoding="utf-8")
 
     with pytest.raises(ConfigLoadError) as error:
         ConfigStore(path).load()
@@ -176,3 +176,15 @@ def test_invalid_utf8_file_raises_recoverable_load_error(tmp_path) -> None:
 
     with pytest.raises(ConfigLoadError, match="Could not read configuration file"):
         ConfigStore(path).load()
+
+
+
+def test_unsupported_schema_version_preserves_original_file(tmp_path) -> None:
+    path = tmp_path / "config.json"
+    contents = '{"schema_version": 2, "user_data": "keep"}'
+    path.write_text(contents, encoding="utf-8")
+
+    with pytest.raises(ConfigLoadError, match="schema_version"):
+        ConfigStore(path).load()
+
+    assert path.read_text(encoding="utf-8") == contents
