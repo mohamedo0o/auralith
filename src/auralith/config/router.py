@@ -246,24 +246,6 @@ class ProfileRouter:
                 f"Provider connection {connection.name!r} is disabled.",
             )
 
-        try:
-            status = self._provider_checker.check_model(connection, profile.model_id)
-        except Exception:
-            return self._failure(
-                RoutingErrorCode.PROVIDER_CHECK_FAILED,
-                "The provider/model preflight check failed.",
-            )
-        if not status.connection_reachable:
-            return self._failure(
-                RoutingErrorCode.PROVIDER_UNREACHABLE,
-                status.detail or "The selected provider connection is unreachable.",
-            )
-        if not status.model_available:
-            return self._failure(
-                RoutingErrorCode.MODEL_UNAVAILABLE,
-                status.detail or f"Model {profile.model_id!r} is unavailable on the selected connection.",
-            )
-
         required = set(profile.required_capabilities) | set(request.required_capabilities)
         if task_type is TaskType.VISION:
             required.add(Capability.VISION)
@@ -323,6 +305,24 @@ class ProfileRouter:
                     RoutingErrorCode.CAPABILITY_UNKNOWN,
                     f"Support for required capability {capability.value!r} is unknown.",
                 )
+
+        try:
+            status = self._provider_checker.check_model(connection, profile.model_id)
+        except Exception:
+            return self._failure(
+                RoutingErrorCode.PROVIDER_CHECK_FAILED,
+                "The provider/model preflight check failed.",
+            )
+        if not status.connection_reachable:
+            return self._failure(
+                RoutingErrorCode.PROVIDER_UNREACHABLE,
+                status.detail or "The selected provider connection is unreachable.",
+            )
+        if not status.model_available:
+            return self._failure(
+                RoutingErrorCode.MODEL_UNAVAILABLE,
+                status.detail or f"Model {profile.model_id!r} is unavailable on the selected connection.",
+            )
 
         return RoutingOutcome(profile=profile, connection=connection, source=source)
 
