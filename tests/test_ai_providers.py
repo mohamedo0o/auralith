@@ -81,9 +81,11 @@ def test_ollama_connection_failure_has_safe_error() -> None:
     from urllib.error import URLError
 
     provider = OllamaProvider()
-    with patch("auralith.ai.ollama.urlopen", side_effect=URLError("offline")):
-        with pytest.raises(ProviderError, match="Could not connect to Ollama"):
-            provider.health_check()
+    with (
+        patch("auralith.ai.ollama.urlopen", side_effect=URLError("offline")),
+        pytest.raises(ProviderError, match="Could not connect to Ollama"),
+    ):
+        provider.health_check()
 
 
 def test_ollama_chat_requires_model_and_messages() -> None:
