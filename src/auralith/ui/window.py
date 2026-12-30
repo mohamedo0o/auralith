@@ -306,6 +306,7 @@ class MainWindow(QMainWindow):
         if self._worker is worker:
             self._worker = None
         worker.deleteLater()
+        self._update_profile_controls()
 
     def _refresh_models(self) -> None:
         if self._worker is not None:
