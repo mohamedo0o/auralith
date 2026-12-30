@@ -25,7 +25,6 @@ from PySide6.QtWidgets import (
 
 from auralith.ai import ChatMessage, OllamaProvider, ProviderError
 
-
 STYLESHEET = """
 QMainWindow, QWidget#root { background: #0b1020; color: #e8ecf8; }
 QFrame#sidebar { background: #0e1528; border-right: 1px solid #202b45; }
