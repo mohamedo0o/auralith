@@ -18,13 +18,13 @@
 - **Provider adapter:** an integration/runtime implementation, such as Ollama or a supported cloud API adapter. It owns provider-specific connection and request translation.
 - **Provider connection:** a configured instance of an adapter, including endpoint/configuration details and a reference to credentials stored separately. One adapter may have multiple connections.
 - **Model:** an exact, provider-connection-scoped model identifier plus metadata and capability information. Model names are not globally unique and must not be guessed.
-- **Profile:** a reusable user configuration selecting one provider connection and one model, plus supported generation settings and task constraints.
+- **Profile:** a reusable user configuration selecting one provider connection and one model, plus supported generation settings and task constraints. A profile is independent of any one workspace and may be shared across workspaces.
 - **Workspace:** a user-facing work area, such as Everyday Assistant or CyberLab. Each workspace can have its own default profile and task-specific assignments.
 - **Task type:** the kind of operation being requested, such as general chat, coding, research, vision, or a background job.
 - **Assignment:** a mapping from a workspace and optionally a task type to a profile.
 - **Router:** resolves a task using the precedence below and validates connection, model availability, and required capabilities. It does not choose a different provider or model as a hidden fallback.
 
-A profile references a provider connection ID and provider-scoped model ID; it must not duplicate provider implementation logic. A workspace must not directly instantiate a provider adapter.
+A profile references a provider connection ID and provider-scoped model ID; it must not duplicate provider implementation logic. A workspace must not directly instantiate a provider adapter. Workspace assignments reference profile IDs; they do not own or clone profile configurations.
 
 ## Built-in profile templates
 
@@ -58,11 +58,13 @@ Each profile may contain:
 
 Do not expose a setting merely because another provider supports it. Unsupported settings should be hidden or clearly marked unavailable, not silently ignored.
 
-Users may create, edit, duplicate, disable, and delete custom profiles. A profile that is assigned as a workspace default or task-specific profile must be reassigned or have its assignment cleared before deletion. The UI must identify the affected assignments and make the required resolution clear. Built-in templates must remain recoverable; resetting a built-in template must not silently invalidate workspace assignments.
+Users may create, edit, duplicate, disable, and delete custom profiles. The same profile may be assigned to multiple workspaces and/or multiple task types. Sharing is a reference to one profile, not a copied configuration: editing or disabling that profile affects every assignment that references it. The UI must show where a profile is in use and clearly communicate this shared impact before edits that change its provider/model/settings or before disabling it.
+
+A profile that is assigned as a workspace default or task-specific profile must be reassigned or have all affected assignments cleared before deletion. The UI must identify every affected workspace/task assignment and make the required resolution clear. Built-in templates must remain recoverable; resetting a built-in template must not silently invalidate workspace assignments. If reset changes a shared profile's configuration, disclose that it affects all assignments referencing it.
 
 ## Workspace defaults and deterministic routing
 
-Each workspace has an optional default profile. A workspace may also assign profiles to individual task types. A global default is optional and is used only if the user explicitly configures one.
+Each workspace has an optional default profile. A workspace may also assign profiles to individual task types. A global default is optional and is used only if the user explicitly configures one. Profiles themselves are not workspace-owned and may be referenced by any number of workspaces.
 
 For every new task, resolve the profile in this exact order:
 
@@ -76,6 +78,9 @@ Additional routing rules:
 
 - Resolve assignments only for the active workspace; do not inherit another workspace's assignments.
 - A more specific task-type assignment takes precedence over that workspace's default.
+- The same profile ID may be referenced by multiple workspaces without creating separate copies.
+- Changing an assignment in one workspace does not change assignments in another workspace.
+- Editing or disabling a shared profile changes its behavior or availability in every workspace that references it; show the affected workspaces to the user.
 - An explicit task selection applies to that task only. It does not rewrite a saved profile or assignment unless the user explicitly chooses to save the change.
 - Changing an assignment affects future tasks; it must not silently reroute a task already in progress.
 - Before dispatch, verify that the selected connection is configured and reachable as required, the selected model is available, and the model supports every capability required by the task.
@@ -133,7 +138,7 @@ Also:
 
 - Show the active workspace and selected profile before sending a task.
 - Clearly identify the provider at the point of use when a cloud connection is selected.
-- Provide a profile manager showing each profile's name, provider connection, model, connection/availability state, and local/cloud data-flow indicator.
+- Provide a profile manager showing each profile's name, provider connection, model, connection/availability state, local/cloud data-flow indicator, and all workspaces/task assignments using it.
 - Clearly distinguish an unconfigured profile from a configured but unavailable one.
 - Explain why a model is unsuitable for a task, including the missing or unknown capability.
 - Never show a green/ready state solely because a provider process responds if the selected model is absent or unusable.
@@ -144,20 +149,22 @@ Milestone 0.4 is not complete until automated tests and manual Windows checks ve
 
 1. The six built-in templates are present with stable identifiers and accurate descriptions.
 2. A user can create, edit, duplicate, disable, and remove a custom profile without corrupting other profiles.
-3. An assigned profile cannot be deleted until its workspace/task assignments are resolved; built-in templates can be reset safely.
-4. Profiles and assignments persist across application restarts, and configuration schema migrations are tested.
-5. Provider adapter and connection references, model references, and credentials are validated; unknown or stale references produce actionable errors.
-6. Routing follows the exact precedence above: task override, workspace/task assignment, workspace default, explicitly configured global default, then ask.
-7. Workspace defaults are independent; a profile/default in one workspace does not implicitly change another workspace.
-8. An explicit task override does not unexpectedly rewrite a saved profile or assignment.
-9. Missing connections, missing models, authentication errors, timeouts, and unavailable providers are reported without hidden fallback.
-10. Unsupported or unknown required capabilities block dispatch before request content is sent.
-11. A local profile does not call a cloud adapter; an external request identifies its provider and data flow and follows consent rules.
-12. Credentials are stored outside ordinary profile configuration and are absent from logs and test output.
-13. Provider-specific generation settings are validated and unsupported settings are not silently ignored.
-14. Existing Ollama chat behavior remains functional through the provider registry/router rather than a provider instantiated directly by the UI.
-15. UI remains responsive during provider checks and model requests; cancellation and failure recovery are tested.
-16. Tests use mocked providers and do not require downloading a model or making paid API calls.
+3. A profile can be shared by multiple workspaces/task assignments, and those assignments reference the same profile rather than copied configurations.
+4. Editing or disabling a shared profile affects all and only assignments referencing it; the UI identifies the affected workspaces before consequential changes.
+5. An assigned profile cannot be deleted until every workspace/task assignment referencing it is resolved; built-in templates can be reset safely.
+6. Profiles and assignments persist across application restarts, and configuration schema migrations are tested.
+7. Provider adapter and connection references, model references, and credentials are validated; unknown or stale references produce actionable errors.
+8. Routing follows the exact precedence above: task override, workspace/task assignment, workspace default, explicitly configured global default, then ask.
+9. Workspace defaults and assignments are independent; changing one workspace's assignment does not change another's.
+10. An explicit task override does not unexpectedly rewrite a saved profile or assignment.
+11. Missing connections, missing models, authentication errors, timeouts, and unavailable providers are reported without hidden fallback.
+12. Unsupported or unknown required capabilities block dispatch before request content is sent.
+13. A local profile does not call a cloud adapter; an external request identifies its provider and data flow and follows consent rules.
+14. Credentials are stored outside ordinary profile configuration and are absent from logs and test output.
+15. Provider-specific generation settings are validated and unsupported settings are not silently ignored.
+16. Existing Ollama chat behavior remains functional through the provider registry/router rather than a provider instantiated directly by the UI.
+17. UI remains responsive during provider checks and model requests; cancellation and failure recovery are tested.
+18. Tests use mocked providers and do not require downloading a model or making paid API calls.
 
 ## Implementation sequence
 
