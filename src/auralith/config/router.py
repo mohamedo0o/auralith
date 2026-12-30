@@ -1,0 +1,262 @@
+"""Deterministic profile selection and pre-dispatch validation."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from enum import StrEnum
+from typing import Protocol
+from uuid import UUID
+
+from auralith.config.models import (
+    AuralithConfig,
+    Capability,
+    CapabilityStatus,
+    Profile,
+    ProviderConnection,
+)
+
+
+class TaskType(StrEnum):
+    """Stable task identifiers; display labels belong to the UI."""
+
+    GENERAL_CHAT = "general_chat"
+    CODING = "coding"
+    RESEARCH = "research"
+    VISION = "vision"
+    BACKGROUND_TASK = "background_task"
+
+
+class RoutingSource(StrEnum):
+    EXPLICIT_TASK_PROFILE = "explicit_task_profile"
+    WORKSPACE_TASK_ASSIGNMENT = "workspace_task_assignment"
+    WORKSPACE_DEFAULT = "workspace_default"
+    GLOBAL_DEFAULT = "global_default"
+
+
+class RoutingErrorCode(StrEnum):
+    INVALID_TASK_TYPE = "invalid_task_type"
+    WORKSPACE_NOT_FOUND = "workspace_not_found"
+    PROFILE_SELECTION_REQUIRED = "profile_selection_required"
+    PROFILE_NOT_FOUND = "profile_not_found"
+    PROFILE_DISABLED = "profile_disabled"
+    CONNECTION_NOT_FOUND = "connection_not_found"
+    CONNECTION_DISABLED = "connection_disabled"
+    PROVIDER_UNREACHABLE = "provider_unreachable"
+    MODEL_UNAVAILABLE = "model_unavailable"
+    PROVIDER_CHECK_FAILED = "provider_check_failed"
+    CAPABILITY_VERIFICATION_MISSING = "capability_verification_missing"
+    CAPABILITY_VERIFICATION_STALE = "capability_verification_stale"
+    CAPABILITY_UNSUPPORTED = "capability_unsupported"
+    CAPABILITY_UNKNOWN = "capability_unknown"
+
+
+@dataclass(frozen=True)
+class TaskRequest:
+    """Routing inputs for one task; an explicit profile applies to this task only."""
+
+    task_type: str
+    workspace_id: UUID | None = None
+    explicit_profile_id: UUID | None = None
+    required_capabilities: frozenset[Capability] = frozenset({Capability.TEXT})
+
+
+@dataclass(frozen=True)
+class ProviderModelStatus:
+    """Preflight result for one exact provider connection and model."""
+
+    connection_reachable: bool
+    model_available: bool
+    detail: str | None = None
+
+
+class ProviderModelChecker(Protocol):
+    """Injected preflight boundary; implementations may query a provider."""
+
+    def check_model(
+        self, connection: ProviderConnection, model_id: str
+    ) -> ProviderModelStatus:
+        """Check reachability and exact model availability without sending task content."""
+
+
+@dataclass(frozen=True)
+class RoutingOutcome:
+    """Either a validated routing decision or a structured, user-actionable failure."""
+
+    profile: Profile | None = None
+    connection: ProviderConnection | None = None
+    source: RoutingSource | None = None
+    error_code: RoutingErrorCode | None = None
+    message: str | None = None
+
+    @property
+    def is_success(self) -> bool:
+        return self.profile is not None and self.connection is not None
+
+
+class ProfileRouter:
+    """Resolve profiles deterministically and validate them before task dispatch.
+
+    The router never dispatches task content, retries, or substitutes another
+    profile/provider/model. Provider checks are supplied by an injected checker.
+    """
+
+    def __init__(
+        self,
+        provider_checker: ProviderModelChecker,
+        *,
+        verification_max_age: timedelta | None = None,
+    ) -> None:
+        if verification_max_age is not None and verification_max_age <= timedelta(0):
+            raise ValueError("verification_max_age must be positive.")
+        self._provider_checker = provider_checker
+        self._verification_max_age = verification_max_age
+
+    def route(
+        self,
+        config: AuralithConfig,
+        request: TaskRequest,
+        *,
+        now: datetime | None = None,
+    ) -> RoutingOutcome:
+        """Select one candidate and validate it; never fall through after selection."""
+
+        try:
+            task_type = TaskType(request.task_type)
+        except ValueError:
+            return self._failure(
+                RoutingErrorCode.INVALID_TASK_TYPE,
+                f"Unknown task identifier: {request.task_type!r}.",
+            )
+
+        workspace = None
+        if request.workspace_id is not None:
+            workspace = next(
+                (item for item in config.workspaces if item.id == request.workspace_id),
+                None,
+            )
+            if workspace is None:
+                return self._failure(
+                    RoutingErrorCode.WORKSPACE_NOT_FOUND,
+                    "The active workspace does not exist in the current configuration.",
+                )
+
+        candidate_id: UUID | None = None
+        source: RoutingSource | None = None
+        if request.explicit_profile_id is not None:
+            candidate_id = request.explicit_profile_id
+            source = RoutingSource.EXPLICIT_TASK_PROFILE
+        elif workspace is not None and task_type.value in workspace.task_assignments:
+            candidate_id = workspace.task_assignments[task_type.value]
+            source = RoutingSource.WORKSPACE_TASK_ASSIGNMENT
+        elif workspace is not None and workspace.default_profile_id is not None:
+            candidate_id = workspace.default_profile_id
+            source = RoutingSource.WORKSPACE_DEFAULT
+        elif config.global_default_profile_id is not None:
+            candidate_id = config.global_default_profile_id
+            source = RoutingSource.GLOBAL_DEFAULT
+
+        if candidate_id is None or source is None:
+            return self._failure(
+                RoutingErrorCode.PROFILE_SELECTION_REQUIRED,
+                "No profile applies to this task. Choose a profile or configure a workspace/global default.",
+            )
+
+        profile = next((item for item in config.profiles if item.id == candidate_id), None)
+        if profile is None:
+            return self._failure(
+                RoutingErrorCode.PROFILE_NOT_FOUND,
+                "The selected profile does not exist.",
+            )
+        if not profile.enabled:
+            return self._failure(
+                RoutingErrorCode.PROFILE_DISABLED,
+                f"Selected profile {profile.name!r} is disabled.",
+            )
+
+        connection = next(
+            (
+                item
+                for item in config.provider_connections
+                if item.id == profile.provider_connection_id
+            ),
+            None,
+        )
+        if connection is None:
+            return self._failure(
+                RoutingErrorCode.CONNECTION_NOT_FOUND,
+                "The selected profile references a missing provider connection.",
+            )
+        if not connection.enabled:
+            return self._failure(
+                RoutingErrorCode.CONNECTION_DISABLED,
+                f"Provider connection {connection.name!r} is disabled.",
+            )
+
+        try:
+            status = self._provider_checker.check_model(connection, profile.model_id)
+        except Exception as exc:
+            return self._failure(
+                RoutingErrorCode.PROVIDER_CHECK_FAILED,
+                f"Provider/model preflight failed: {exc}",
+            )
+        if not status.connection_reachable:
+            return self._failure(
+                RoutingErrorCode.PROVIDER_UNREACHABLE,
+                status.detail or "The selected provider connection is unreachable.",
+            )
+        if not status.model_available:
+            return self._failure(
+                RoutingErrorCode.MODEL_UNAVAILABLE,
+                status.detail or f"Model {profile.model_id!r} is unavailable on the selected connection.",
+            )
+
+        required = set(profile.required_capabilities) | set(request.required_capabilities)
+        verification = profile.capability_verification
+        if verification is None:
+            return self._failure(
+                RoutingErrorCode.CAPABILITY_VERIFICATION_MISSING,
+                "Required capabilities have not been verified for the selected model.",
+            )
+
+        current_time = now or datetime.now(timezone.utc)
+        verified_at = verification.verified_at
+        if verified_at.tzinfo is None or verified_at.utcoffset() is None:
+            return self._failure(
+                RoutingErrorCode.CAPABILITY_VERIFICATION_STALE,
+                "Capability verification has no timezone-aware timestamp.",
+            )
+        if verified_at > current_time:
+            return self._failure(
+                RoutingErrorCode.CAPABILITY_VERIFICATION_STALE,
+                "Capability verification timestamp is in the future.",
+            )
+        if (
+            self._verification_max_age is not None
+            and current_time - verified_at > self._verification_max_age
+        ):
+            return self._failure(
+                RoutingErrorCode.CAPABILITY_VERIFICATION_STALE,
+                "Capability verification is older than the configured freshness limit.",
+            )
+
+        for capability in sorted(required, key=lambda item: item.value):
+            capability_status = verification.capabilities.get(
+                capability, CapabilityStatus.UNKNOWN
+            )
+            if capability_status == CapabilityStatus.UNSUPPORTED:
+                return self._failure(
+                    RoutingErrorCode.CAPABILITY_UNSUPPORTED,
+                    f"The selected model does not support required capability {capability.value!r}.",
+                )
+            if capability_status != CapabilityStatus.SUPPORTED:
+                return self._failure(
+                    RoutingErrorCode.CAPABILITY_UNKNOWN,
+                    f"Support for required capability {capability.value!r} is unknown.",
+                )
+
+        return RoutingOutcome(profile=profile, connection=connection, source=source)
+
+    @staticmethod
+    def _failure(code: RoutingErrorCode, message: str) -> RoutingOutcome:
+        return RoutingOutcome(error_code=code, message=message)
