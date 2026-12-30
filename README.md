@@ -4,11 +4,11 @@
 
 Auralith is an early-stage Windows desktop assistant project. Its long-term goal is to combine local-first AI, user-selected model providers, permission-based screen understanding, visible computer interaction, voice, browser workflows, verified task execution, and a dedicated cybersecurity workspace.
 
-> **Development status:** Pre-alpha. The initial desktop interface is available; model integration and the other assistant capabilities are not implemented yet.
+> **Development status:** Pre-alpha. The desktop app now includes an Ollama connection check, local model selection, and asynchronous chat wiring. A model must already be installed in Ollama before chat can generate responses. Cloud providers, model profiles, and the other assistant capabilities are not implemented yet.
 
 ## Current desktop preview
 
-The initial PySide6 desktop shell includes a dark hybrid dashboard/chat layout, navigation, a message composer, and explicit notices when planned features are not yet available. Messages are not sent to an AI model in this milestone.
+The PySide6 desktop app includes a dark dashboard/chat layout, navigation, an Ollama connection status, model picker, and a message composer. Provider requests run in a background thread so they do not block the interface. If Ollama is running but has no installed models, Auralith displays that state and does not download a model automatically. The current chat integration supports local Ollama models only.
 
 ## Project direction
 
