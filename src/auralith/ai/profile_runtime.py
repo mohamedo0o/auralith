@@ -5,7 +5,8 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from auralith.ai import AIProvider, ChatMessage, ChatResponse, OllamaProvider, ProviderError, ProviderRegistry
+from auralith.ai import ChatMessage, ChatResponse, OllamaProvider, ProviderError, ProviderRegistry
+from auralith.ai.base import AIProvider
 from auralith.config import (
     AuralithConfig,
     Capability,
