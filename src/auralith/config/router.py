@@ -199,10 +199,27 @@ class ProfileRouter:
                 selection.message or "No profile was selected.",
             )
 
-        profile = selection.profile
+        selected_profile = selection.profile
         source = selection.source
-        assert profile is not None
+        assert selected_profile is not None
         assert source is not None
+
+        profile = next(
+            (item for item in config.profiles if item.id == selected_profile.id),
+            None,
+        )
+        if profile is None:
+            return self._failure(
+                RoutingErrorCode.PROFILE_NOT_FOUND,
+                "The selected profile no longer exists in the current configuration.",
+            )
+        try:
+            task_type = TaskType(request.task_type)
+        except ValueError:
+            return self._failure(
+                RoutingErrorCode.INVALID_TASK_TYPE,
+                f"Unknown task identifier: {request.task_type!r}.",
+            )
 
         if not profile.enabled:
             return self._failure(
@@ -248,7 +265,7 @@ class ProfileRouter:
             )
 
         required = set(profile.required_capabilities) | set(request.required_capabilities)
-        if TaskType(request.task_type) is TaskType.VISION:
+        if task_type is TaskType.VISION:
             required.add(Capability.VISION)
 
         verification = profile.capability_verification
