@@ -152,6 +152,7 @@ The router returns the selected profile ID, provider connection ID, exact model 
 ### Validation and dispatch boundary
 
 Selection and pre-dispatch validation must be separable and independently testable. The router receives provider/model status through an injected registry or validation interface; it does not infer support from model names or silently construct a different connection.
+A task whose identifier is `vision` always requires the vision capability, even if the selected profile itself does not declare that requirement. Other task-specific requirements are supplied explicitly by the caller.
 
 Before dispatch, validation checks:
 
@@ -160,6 +161,7 @@ Before dispatch, validation checks:
 - The exact model ID is available on that exact provider connection.
 - Every capability required by the task is verified as supported for that exact connection/model pair.
 - Capability verification exists, matches the selected connection/model, and is sufficiently current according to the capability-verification policy. Missing, mismatched, or stale verification is treated as unknown, not supported.
+The router accepts an optional verification maximum age from its caller; it does not invent a universal time-to-live. Until the application supplies a freshness limit, timestamps are still required to be timezone-aware and not in the future.
 
 A provider that is unreachable, an unavailable model, or a capability state of unsupported/unknown produces a structured failure with a reason and actionable detail. No request content is sent when pre-dispatch validation fails. The router itself does not retry, switch providers/models, or make privacy/consent decisions; those remain explicit responsibilities of the dispatch and privacy layers. Dispatch must use only the exact connection and model returned by a successful routing result.
 
