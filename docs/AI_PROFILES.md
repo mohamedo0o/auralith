@@ -2,7 +2,7 @@
 
 ## Status and authority
 
-**Authoritative design specification — not yet implemented.** This document defines the intended behavior and acceptance reference for milestone 0.4. It supersedes the earlier proposal in [MODEL_PROFILE_DESIGN.md](MODEL_PROFILE_DESIGN.md), which is retained as a short historical pointer. A profile screen or passing unit test alone does not mean the milestone is complete.
+**Authoritative design specification.** Design is approved. Milestone 0.4e is implemented and locally tested; milestone 0.4f UI integration is in progress. The status below does not imply that all profile-management acceptance criteria are complete. This document defines the intended behavior and acceptance reference for milestone 0.4. It supersedes the earlier proposal in [MODEL_PROFILE_DESIGN.md](MODEL_PROFILE_DESIGN.md), which is retained as a short historical pointer. A profile screen or passing unit test alone does not mean the milestone is complete.
 
 ## Goals
 
@@ -115,7 +115,7 @@ Additional routing rules:
 
 ## 0.4e profile router design contract
 
-**Design approved; implementation in progress.** The router is a standalone, deterministic application service. This section narrows the routing contract for implementation and focused tests; it does not claim that routing is already implemented.
+**Implemented and locally verified.** The router is a standalone, deterministic application service. This section narrows the routing contract for implementation and focused tests; it does not claim that routing is already implemented.
 
 ### Stable task identifiers
 
@@ -269,3 +269,20 @@ The milestone is split into reviewable submilestones. Each stage must pass its f
 - **0.4f — UI integration:** integrate the registry/router into the desktop UI, preserve responsive provider operations, and perform manual Windows acceptance checks.
 
 Cloud provider adapters and CyberLab tool execution are separate milestones; this work must not imply either is already implemented. No model download or paid API call is required for milestone 0.4 tests.
+
+
+## 0.4f implementation status
+
+**In progress — local Ollama chat integration.**
+
+The first implementation slice adds:
+- A persisted local Ollama provider connection in the application configuration directory.
+- Creation of an Everyday Assistant text profile from a model already installed in Ollama.
+- A global default profile and a per-task explicit profile selector for general chat.
+- Chat dispatch through the provider registry and deterministic profile router.
+- Exact installed-model preflight before any prompt content is sent.
+- A local-only capability verification for text based on the Ollama adapter's text-chat contract.
+- Background-thread execution for model discovery, profile creation checks, and chat requests.
+- Clear configuration-load/save errors without silently replacing an invalid configuration.
+
+This slice does not implement cloud providers, workspace selection/assignments in the UI, profile editing/deletion, credential management, or vision. Automated tests and manual Windows verification are still required before 0.4f can be marked complete.
