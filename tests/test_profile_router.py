@@ -124,6 +124,8 @@ def test_validation_rechecks_selected_profile_in_current_config():
     selection = router.select_profile(
         config, TaskRequest("coding", workspace_id=WORKSPACE_ID)
     )
+    # Remove the assignment first so the updated config remains valid.
+    config.workspaces[0].task_assignments = {}
     config.profiles = [item for item in config.profiles if item.id != PROFILE_A]
     outcome = router.validate_selection(
         config, TaskRequest("coding", workspace_id=WORKSPACE_ID), selection, now=NOW
