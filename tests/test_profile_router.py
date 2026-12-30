@@ -271,6 +271,48 @@ def test_stale_capability_verification_blocks_routing():
     assert outcome.error_code == RoutingErrorCode.CAPABILITY_VERIFICATION_STALE
 
 
+def test_vision_task_requires_vision_even_if_profile_does_not():
+    outcome = ProfileRouter(FakeProviderChecker()).route(
+        make_config(), TaskRequest("vision", workspace_id=WORKSPACE_ID), now=NOW
+    )
+    assert outcome.error_code == RoutingErrorCode.CAPABILITY_UNKNOWN
+    assert "vision" in outcome.message
+
+
+def test_disabled_provider_connection_blocks_routing():
+    config = make_config()
+    config.provider_connections[0].enabled = False
+    checker = FakeProviderChecker()
+    outcome = ProfileRouter(checker).route(
+        config, TaskRequest("coding", workspace_id=WORKSPACE_ID), now=NOW
+    )
+    assert outcome.error_code == RoutingErrorCode.CONNECTION_DISABLED
+    assert checker.calls == []
+
+
+def test_explicit_missing_profile_blocks_without_falling_back():
+    checker = FakeProviderChecker()
+    outcome = ProfileRouter(checker).route(
+        make_config(),
+        TaskRequest("coding", workspace_id=WORKSPACE_ID, explicit_profile_id=UUID(int=999)),
+        now=NOW,
+    )
+    assert outcome.error_code == RoutingErrorCode.PROFILE_NOT_FOUND
+    assert checker.calls == []
+
+
+def test_provider_checker_exception_is_reported_without_fallback():
+    class RaisingChecker:
+        def check_model(self, connection, model_id):
+            raise RuntimeError("preflight unavailable")
+
+    outcome = ProfileRouter(RaisingChecker()).route(
+        make_config(), TaskRequest("coding", workspace_id=WORKSPACE_ID), now=NOW
+    )
+    assert outcome.error_code == RoutingErrorCode.PROVIDER_CHECK_FAILED
+    assert "preflight unavailable" in outcome.message
+
+
 def test_success_returns_exact_profile_connection_and_model():
     checker = FakeProviderChecker()
     outcome = ProfileRouter(checker).route(
