@@ -322,9 +322,10 @@ class MainWindow(QMainWindow):
         self.status_label.style().polish(self.status_label)
 
     def _on_task_failed(self, error: str) -> None:
-        self._set_status("●  OLLAMA NOT AVAILABLE", ready=False)
-        self.model_picker.setEnabled(False)
-        self.send_button.setEnabled(False)
+        self._set_status("●  OLLAMA REQUEST FAILED", ready=False)
+        self.prompt.setEnabled(True)
+        self.model_picker.setEnabled(self.model_picker.count() > 0)
+        self.send_button.setEnabled(self.model_picker.count() > 0)
         self._add_message("AURALITH", error)
 
     def _send_message(self) -> None:
