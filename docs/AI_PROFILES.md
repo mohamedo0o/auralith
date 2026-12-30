@@ -115,7 +115,7 @@ Additional routing rules:
 
 ## 0.4e profile router design contract
 
-**Design approved; implementation pending.** The router is a standalone, deterministic application service. This section narrows the routing contract for implementation and focused tests; it does not claim that routing is already implemented.
+**Design approved; implementation in progress.** The router is a standalone, deterministic application service. This section narrows the routing contract for implementation and focused tests; it does not claim that routing is already implemented.
 
 ### Stable task identifiers
 
