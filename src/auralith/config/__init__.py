@@ -1,5 +1,10 @@
-"""Configuration schemas, persistence, and built-in profile templates."""
+"""Configuration schemas, migrations, persistence, and built-in templates."""
 
+from auralith.config.migrations import (
+    CURRENT_CONFIG_SCHEMA_VERSION,
+    ConfigMigrationError,
+    migrate_config_payload,
+)
 from auralith.config.models import (
     BUILTIN_PROFILE_TEMPLATES,
     AuralithConfig,
@@ -20,7 +25,9 @@ __all__ = [
     "Capability",
     "CapabilityStatus",
     "CapabilityVerification",
+    "CURRENT_CONFIG_SCHEMA_VERSION",
     "ConfigLoadError",
+    "ConfigMigrationError",
     "ConfigSaveError",
     "ConfigStore",
     "Profile",
@@ -28,4 +35,5 @@ __all__ = [
     "ProfileTemplateId",
     "ProviderConnection",
     "Workspace",
+    "migrate_config_payload",
 ]
