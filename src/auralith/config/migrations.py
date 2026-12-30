@@ -35,7 +35,11 @@ def migrate_config_payload(
         raise ConfigMigrationError("Configuration schema_version must be an integer.")
     if version < 1:
         raise ConfigMigrationError(f"Unsupported configuration schema_version: {version}.")
-    if isinstance(target_version, bool) or not isinstance(target_version, int) or target_version < 1:
+    if (
+        isinstance(target_version, bool)
+        or not isinstance(target_version, int)
+        or target_version < 1
+    ):
         raise ValueError("Target schema version must be a positive integer.")
     if version > target_version:
         raise ConfigMigrationError(
