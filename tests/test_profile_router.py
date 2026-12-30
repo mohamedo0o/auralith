@@ -105,6 +105,18 @@ def test_task_type_identifiers_are_stable_and_lowercase():
     }
 
 
+def test_profile_selection_is_pure_and_does_not_check_provider():
+    checker = FakeProviderChecker()
+    router = ProfileRouter(checker)
+    selection = router.select_profile(
+        make_config(), TaskRequest("coding", workspace_id=WORKSPACE_ID)
+    )
+    assert selection.is_success
+    assert selection.profile.id == PROFILE_A
+    assert selection.source == RoutingSource.WORKSPACE_TASK_ASSIGNMENT
+    assert checker.calls == []
+
+
 def test_explicit_profile_has_highest_priority():
     config = make_config()
     outcome = ProfileRouter(FakeProviderChecker()).route(
