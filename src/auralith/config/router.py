@@ -211,7 +211,14 @@ class ProfileRouter:
                 status.detail or f"Model {profile.model_id!r} is unavailable on the selected connection.",
             )
 
-        required = set(profile.required_capabilities) | set(request.required_capabilities)
+        task_capabilities = (
+            {Capability.VISION} if task_type is TaskType.VISION else set()
+        )
+        required = (
+            set(profile.required_capabilities)
+            | set(request.required_capabilities)
+            | task_capabilities
+        )
         verification = profile.capability_verification
         if verification is None:
             return self._failure(
