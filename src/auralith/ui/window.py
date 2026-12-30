@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtCore import Qt, QStandardPaths, QThread, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QApplication,
@@ -13,6 +14,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QInputDialog,
     QLineEdit,
     QMainWindow,
     QMessageBox,
@@ -23,7 +25,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from auralith.ai import ChatMessage, OllamaProvider, ProviderError
+from auralith.ai import ChatMessage, ProviderError
+from auralith.ai.profile_runtime import OllamaProfileRuntime
+from auralith.config import ConfigStore
 
 STYLESHEET = """
 QMainWindow, QWidget#root { background: #0b1020; color: #e8ecf8; }
@@ -87,7 +91,8 @@ class MainWindow(QMainWindow):
         self.resize(1180, 760)
         self.setMinimumSize(860, 600)
         self.setStyleSheet(STYLESHEET)
-        self.provider = OllamaProvider()
+        config_dir = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppConfigLocation))
+        self.runtime = OllamaProfileRuntime(ConfigStore(config_dir / "config.json"))
         self.models: dict[str, str] = {}
         self.messages: list[ChatMessage] = []
         self._worker: _TaskThread | None = None
@@ -204,6 +209,24 @@ class MainWindow(QMainWindow):
         self.model_picker.setEnabled(False)
         row.addWidget(self.model_picker)
 
+        self.profile_picker = QComboBox()
+        self.profile_picker.setObjectName("modelPicker")
+        self.profile_picker.setMinimumWidth(170)
+        self.profile_picker.currentIndexChanged.connect(self._update_profile_controls)
+        row.addWidget(self.profile_picker)
+
+        self.create_profile_button = QPushButton("Create profile")
+        self.create_profile_button.setObjectName("secondary")
+        self.create_profile_button.setEnabled(False)
+        self.create_profile_button.clicked.connect(self._create_profile)
+        row.addWidget(self.create_profile_button)
+
+        self.default_profile_button = QPushButton("Set default")
+        self.default_profile_button.setObjectName("secondary")
+        self.default_profile_button.setEnabled(False)
+        self.default_profile_button.clicked.connect(self._set_default_profile)
+        row.addWidget(self.default_profile_button)
+
         refresh = QPushButton("Refresh")
         refresh.setObjectName("secondary")
         refresh.clicked.connect(self._refresh_models)
@@ -293,26 +316,86 @@ class MainWindow(QMainWindow):
         self.status_label.style().polish(self.status_label)
         self.model_picker.setEnabled(False)
         self.send_button.setEnabled(False)
-        self._start_task(self.provider.list_models, self._on_models_loaded)
+        self._start_task(self.runtime.refresh_models, self._on_models_loaded)
 
     def _on_models_loaded(self, models: list[Any]) -> None:
         self.model_picker.clear()
         self.models = {model.display_name or model.identifier: model.identifier for model in models}
         for display_name in self.models:
             self.model_picker.addItem(display_name, self.models[display_name])
+        self._refresh_profiles()
         if models:
             self.model_picker.setEnabled(True)
-            self.send_button.setEnabled(True)
-            self.prompt.setPlaceholderText("Message your local model…")
+            self.create_profile_button.setEnabled(True)
+            self.prompt.setPlaceholderText("Message your selected profile…")
+            self._update_profile_controls()
             self._set_status(f"●  OLLAMA READY • {len(models)} MODEL(S)", ready=True)
         else:
             self._set_status("●  OLLAMA READY • NO MODELS", ready=False)
-            self.prompt.setPlaceholderText("Install a local model to start chatting…")
+            self.create_profile_button.setEnabled(False)
+            self.prompt.setPlaceholderText("Install a local model to create a profile…")
             self._add_message(
                 "AURALITH",
                 "Ollama is running, but no models are installed yet. When you're ready, "
                 "download a model with Ollama, then select Refresh. No model was downloaded by Auralith.",
             )
+
+    def _refresh_profiles(self) -> None:
+        current_id = self.profile_picker.currentData() if hasattr(self, "profile_picker") else None
+        self.profile_picker.blockSignals(True)
+        self.profile_picker.clear()
+        default_id = self.runtime.config.global_default_profile_id
+        default_profile = next((p for p in self.runtime.config.profiles if p.id == default_id and p.enabled), None)
+        default_label = f"Global default: {default_profile.name}" if default_profile else "Use global default (not configured)"
+        self.profile_picker.addItem(default_label, None)
+        for profile in self.runtime.config.profiles:
+            if profile.enabled:
+                self.profile_picker.addItem(f"{profile.name} · {profile.model_id}", profile.id)
+        if current_id is not None:
+            index = self.profile_picker.findData(current_id)
+            if index >= 0:
+                self.profile_picker.setCurrentIndex(index)
+        self.profile_picker.blockSignals(False)
+        self._update_profile_controls()
+
+    def _update_profile_controls(self, *_args: Any) -> None:
+        if not hasattr(self, "profile_picker"):
+            return
+        selected = self.profile_picker.currentData()
+        has_models = self.model_picker.count() > 0
+        has_profile = selected is not None or self.runtime.config.global_default_profile_id is not None
+        self.default_profile_button.setEnabled(selected is not None)
+        self.send_button.setEnabled(has_models and has_profile and self._worker is None)
+        self.profile_picker.setEnabled(self.profile_picker.count() > 0)
+
+    def _create_profile(self) -> None:
+        if self.model_picker.count() == 0:
+            return
+        name, accepted = QInputDialog.getText(self, "Create local profile", "Profile name:")
+        if not accepted:
+            return
+        try:
+            profile = self.runtime.create_profile(name, str(self.model_picker.currentData()))
+        except (ProviderError, ValueError) as exc:
+            QMessageBox.warning(self, "Could not create profile", str(exc))
+            return
+        self._refresh_profiles()
+        index = self.profile_picker.findData(profile.id)
+        if index >= 0:
+            self.profile_picker.setCurrentIndex(index)
+        self._add_message("AURALITH", f"Created local profile '{profile.name}' for {profile.model_id}. It is selected for this conversation; use Set default to save it as the global default.")
+
+    def _set_default_profile(self) -> None:
+        profile_id = self.profile_picker.currentData()
+        if profile_id is None:
+            return
+        try:
+            self.runtime.set_global_default(profile_id)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Could not set default", str(exc))
+            return
+        self._refresh_profiles()
+        self._add_message("AURALITH", "Global default profile saved. Future tasks without an explicit profile will use it.")
 
     def _set_status(self, text: str, *, ready: bool) -> None:
         self.status_label.setText(text)
@@ -324,7 +407,8 @@ class MainWindow(QMainWindow):
         self._set_status("●  OLLAMA REQUEST FAILED", ready=False)
         self.prompt.setEnabled(True)
         self.model_picker.setEnabled(self.model_picker.count() > 0)
-        self.send_button.setEnabled(self.model_picker.count() > 0)
+        self.create_profile_button.setEnabled(self.model_picker.count() > 0)
+        self._update_profile_controls()
         self._add_message("AURALITH", error)
 
     def _send_message(self) -> None:
@@ -332,14 +416,13 @@ class MainWindow(QMainWindow):
         if not message or self._worker is not None:
             return
         if self.model_picker.count() == 0:
-            self._add_message(
-                "AURALITH",
-                "No local model is available yet. Install one with Ollama when you're ready, "
-                "then press Refresh. Auralith has not downloaded anything.",
-            )
+            self._add_message("AURALITH", "No local model is available. Install one with Ollama, then press Refresh. Auralith will not download models automatically.")
+            return
+        if self.profile_picker.count() == 0 or (self.profile_picker.currentData() is None and self.runtime.config.global_default_profile_id is None):
+            self._add_message("AURALITH", "Create a profile from an installed model, or set a global default profile before chatting.")
             return
 
-        model = str(self.model_picker.currentData())
+        selected_profile_id = self.profile_picker.currentData()
         self.messages.append(ChatMessage(role="user", content=message))
         self._add_message("YOU", message)
         self.prompt.clear()
@@ -347,16 +430,26 @@ class MainWindow(QMainWindow):
         self.send_button.setEnabled(False)
         self._set_status("●  GENERATING…", ready=False)
         self._start_task(
-            lambda: self.provider.chat(model, list(self.messages)),
-            self._on_chat_response,
+            lambda: self.runtime.route_chat(list(self.messages), selected_profile_id),
+            self._on_chat_routed,
         )
 
-    def _on_chat_response(self, response: Any) -> None:
+    def _on_chat_routed(self, result: Any) -> None:
+        outcome, response = result
+        if not outcome.is_success or response is None:
+            self._set_status("●  ROUTING BLOCKED", ready=False)
+            self.prompt.setEnabled(True)
+            self._update_profile_controls()
+            self._add_message("AURALITH", outcome.message or "The selected profile could not be used. No prompt was sent.")
+            return
         self.messages.append(ChatMessage(role="assistant", content=response.content))
         self._add_message("AURALITH", response.content)
         self.prompt.setEnabled(True)
         self.send_button.setEnabled(self.model_picker.count() > 0)
-        self._set_status(f"●  OLLAMA READY • {response.model}", ready=True)
+        profile = outcome.profile
+        source = outcome.source.value.replace("_", " ") if outcome.source else "unknown"
+        self._set_status(f"●  {profile.name} • {response.provider} • {response.model}", ready=True)
+        self._add_message("ROUTING", f"Profile: {profile.name} · Provider: {response.provider} · Model: {response.model} · Source: {source}")
         self.prompt.setFocus()
 
     def _add_message(self, speaker: str, text: str) -> None:
@@ -403,8 +496,8 @@ class MainWindow(QMainWindow):
         QMessageBox.information(
             self,
             "Auralith settings",
-            "Provider profiles and cloud API configuration are planned. This build currently "
-            "connects to a local Ollama service only.",
+            "Profiles are stored locally in the Auralith application configuration. This build "
+            "supports local Ollama profiles only; cloud providers and credential management are not implemented.",
         )
 
 
