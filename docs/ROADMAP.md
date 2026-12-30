@@ -5,7 +5,11 @@ All milestones are goals and may change based on testing and contributor capacit
 - [x] 0.1 — Establish repository, package metadata, project principles, and smoke test.
 - [ ] 0.2 — Minimal PySide6 desktop shell and configuration.
 - [ ] 0.3 — Provider foundation: common adapter contract, local Ollama connection, mocked tests, connection errors, and capability reporting.
-- [ ] 0.4 — User-controlled model profiles and routing: choose provider/model per workspace or task; no silent provider fallback.
+- [ ] 0.4 — User-controlled AI profiles and deterministic task routing:
+  - [ ] 0.4a — Finalize profile schema, six built-in templates, custom-profile behavior, validation, and configuration migrations.
+  - [ ] 0.4b — Implement deterministic task routing and capability checks; block dispatch on missing models or unsupported capabilities.
+  - [ ] 0.4c — Refactor the UI to use the provider registry/router; add profile management and workspace/task assignments.
+  - [ ] 0.4d — Verify persistence, no-silent-fallback behavior, privacy boundaries, failure recovery, and Windows acceptance tests.
 - [ ] 0.5 — Bring-your-own-key cloud adapters: secure credential storage, opt-in data-flow disclosure, official provider links, and user-owned billing (Auralith does not process provider payments).
 - [ ] 0.6 — User-triggered screen capture and visual context.
 - [ ] 0.7 — Permission-gated visible computer interaction.
