@@ -265,15 +265,17 @@ def test_missing_capability_verification_blocks_routing():
     assert outcome.error_code == RoutingErrorCode.CAPABILITY_VERIFICATION_MISSING
 
 
-def test_unknown_required_capability_blocks_routing():
+def test_unknown_required_capability_blocks_before_provider_preflight():
     config = make_config()
     config.profiles[0].capability_verification.capabilities[Capability.TEXT] = (
         CapabilityStatus.UNKNOWN
     )
-    outcome = ProfileRouter(FakeProviderChecker()).route(
+    checker = FakeProviderChecker()
+    outcome = ProfileRouter(checker).route(
         config, TaskRequest("coding", workspace_id=WORKSPACE_ID), now=NOW
     )
     assert outcome.error_code == RoutingErrorCode.CAPABILITY_UNKNOWN
+    assert checker.calls == []
 
 
 def test_unsupported_required_capability_blocks_routing():
@@ -307,12 +309,14 @@ def test_stale_capability_verification_blocks_routing():
     assert outcome.error_code == RoutingErrorCode.CAPABILITY_VERIFICATION_STALE
 
 
-def test_vision_task_requires_vision_even_if_profile_does_not():
-    outcome = ProfileRouter(FakeProviderChecker()).route(
+def test_vision_task_requires_vision_before_provider_preflight():
+    checker = FakeProviderChecker()
+    outcome = ProfileRouter(checker).route(
         make_config(), TaskRequest("vision", workspace_id=WORKSPACE_ID), now=NOW
     )
     assert outcome.error_code == RoutingErrorCode.CAPABILITY_UNKNOWN
     assert "vision" in outcome.message
+    assert checker.calls == []
 
 
 def test_disabled_provider_connection_blocks_routing():
