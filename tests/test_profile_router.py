@@ -260,6 +260,15 @@ def test_unsupported_required_capability_blocks_routing():
     assert outcome.error_code == RoutingErrorCode.CAPABILITY_UNSUPPORTED
 
 
+def test_mismatched_capability_verification_blocks_routing():
+    config = make_config()
+    config.profiles[0].capability_verification.model_id = "different-model"
+    outcome = ProfileRouter(FakeProviderChecker()).route(
+        config, TaskRequest("coding", workspace_id=WORKSPACE_ID), now=NOW
+    )
+    assert outcome.error_code == RoutingErrorCode.CAPABILITY_VERIFICATION_MISMATCH
+
+
 def test_stale_capability_verification_blocks_routing():
     config = make_config()
     checker = FakeProviderChecker()
