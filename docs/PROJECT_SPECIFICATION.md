@@ -32,6 +32,22 @@ CyberLab must support clearly scoped, authorized testing. Users must identify th
 
 CyberLab has no automatic access to the Everyday Assistant's screen, microphone, files, or computer-control tools. Any shared capability must be separately granted for a specific task and scope.
 
+## AI profiles, providers, and routing
+
+Auralith separates providers, models, profiles, workspaces, and task routing. See [AI profiles and task routing](AI_PROFILES.md) for the normative milestone 0.4 design and acceptance criteria.
+
+The six initial built-in profile templates are:
+- **Everyday Assistant:** general conversation and everyday help.
+- **CyberLab:** cybersecurity learning and authorized security analysis.
+- **Coding:** programming and software engineering.
+- **Research:** research synthesis and technical/scientific analysis.
+- **Vision:** image understanding; screen observation remains separately permission-gated.
+- **Background Tasks:** bounded, user-approved longer-running work.
+
+Users may create custom profiles and independently select a provider and provider-scoped model for each profile. Profiles are assigned to workspace/task types, with an optional per-task override. The router must follow explicit user configuration, validate model availability and capabilities before dispatch, and never silently switch providers/models or transmit data to a cloud service.
+
+Local inference is the default design target. Optional official cloud APIs and compatible custom endpoints are opt-in. Providers must report verified capabilities and limitations; do not infer capabilities from model names.
+
 ## Model and provider freedom
 
 Auralith must not be locked to one AI company, provider, or model. Users choose the provider and model independently for each workspace or task profile, subject to actual provider/model capabilities.
@@ -42,9 +58,7 @@ Planned provider categories:
 - OpenAI-compatible API endpoints and other custom endpoints where technically compatible.
 - Additional adapters contributed and reviewed by the community.
 
-The application must not claim that every model supports every feature. Provider adapters expose capabilities and limitations such as text, vision, tool calling, structured output, context limits, and streaming. The UI must explain when a selected model cannot perform a requested task.
-
-Users may configure separate model profiles for everyday chat, CyberLab, coding, research, and background tasks. Routing must follow user configuration. Auralith must not silently switch to another provider, send data to a cloud service, or incur API charges without clear user authorization.
+The application must not claim that every model from every company is automatically compatible. Provider names, model IDs, API features, and pricing can change. Availability must be checked against current provider documentation and the user's account.
 
 ## User-owned provider accounts and billing
 
@@ -52,7 +66,7 @@ Auralith will not act as a payment intermediary for model providers:
 - No collection or processing of users' API payments, provider subscriptions, or payment-card details.
 - Users create and manage accounts directly with their chosen provider.
 - Where practical, Auralith may link to the provider's official account, API-key, pricing, and billing pages.
-- Users supply their own API credentials (BYOK); API charges, invoices, credits, refunds, and subscriptions remain between the user and provider.
+- Users supply their own provider credentials (BYOK); API charges, invoices, credits, refunds, and subscriptions remain between the user and provider.
 - Auralith may display usage information or estimates when supported, but must not present estimates as provider invoices or guarantee prices.
 - Local models do not require API billing; users remain responsible for their own hardware and operating costs.
 
