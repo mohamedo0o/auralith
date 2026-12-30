@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import pytest
@@ -28,7 +28,7 @@ PROFILE_B = UUID("10000000-0000-0000-0000-00000000000b")
 PROFILE_C = UUID("10000000-0000-0000-0000-00000000000c")
 WORKSPACE_ID = UUID("20000000-0000-0000-0000-000000000001")
 OTHER_WORKSPACE_ID = UUID("20000000-0000-0000-0000-000000000002")
-NOW = datetime(2026, 12, 30, 12, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 30, 12, 0, tzinfo=UTC)
 
 
 class FakeProviderChecker:
