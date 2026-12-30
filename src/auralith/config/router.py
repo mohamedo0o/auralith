@@ -81,6 +81,20 @@ class ProviderModelChecker(Protocol):
 
 
 @dataclass(frozen=True)
+class ProfileSelectionOutcome:
+    """Pure profile-selection result, before provider/model validation."""
+
+    profile: Profile | None = None
+    source: RoutingSource | None = None
+    error_code: RoutingErrorCode | None = None
+    message: str | None = None
+
+    @property
+    def is_success(self) -> bool:
+        return self.profile is not None and self.source is not None
+
+
+@dataclass(frozen=True)
 class RoutingOutcome:
     """Either a validated routing decision or a structured, user-actionable failure."""
 
@@ -98,8 +112,9 @@ class RoutingOutcome:
 class ProfileRouter:
     """Resolve profiles deterministically and validate them before task dispatch.
 
-    The router never dispatches task content, retries, or substitutes another
-    profile/provider/model. Provider checks are supplied by an injected checker.
+    Selection is a pure operation over the configuration and task request.
+    Preflight validation uses an injected checker. The router never dispatches
+    task content, retries, or substitutes another profile/provider/model.
     """
 
     def __init__(
@@ -113,19 +128,15 @@ class ProfileRouter:
         self._provider_checker = provider_checker
         self._verification_max_age = verification_max_age
 
-    def route(
-        self,
-        config: AuralithConfig,
-        request: TaskRequest,
-        *,
-        now: datetime | None = None,
-    ) -> RoutingOutcome:
-        """Select one candidate and validate it; never fall through after selection."""
+    def select_profile(
+        self, config: AuralithConfig, request: TaskRequest
+    ) -> ProfileSelectionOutcome:
+        """Select the first configured candidate without performing provider checks."""
 
         try:
             task_type = TaskType(request.task_type)
         except ValueError:
-            return self._failure(
+            return self._selection_failure(
                 RoutingErrorCode.INVALID_TASK_TYPE,
                 f"Unknown task identifier: {request.task_type!r}.",
             )
@@ -137,7 +148,7 @@ class ProfileRouter:
                 None,
             )
             if workspace is None:
-                return self._failure(
+                return self._selection_failure(
                     RoutingErrorCode.WORKSPACE_NOT_FOUND,
                     "The active workspace does not exist in the current configuration.",
                 )
@@ -158,17 +169,41 @@ class ProfileRouter:
             source = RoutingSource.GLOBAL_DEFAULT
 
         if candidate_id is None or source is None:
-            return self._failure(
+            return self._selection_failure(
                 RoutingErrorCode.PROFILE_SELECTION_REQUIRED,
                 "No profile applies to this task. Choose a profile or configure a workspace/global default.",
             )
 
         profile = next((item for item in config.profiles if item.id == candidate_id), None)
         if profile is None:
-            return self._failure(
+            return self._selection_failure(
                 RoutingErrorCode.PROFILE_NOT_FOUND,
                 "The selected profile does not exist.",
             )
+
+        return ProfileSelectionOutcome(profile=profile, source=source)
+
+    def validate_selection(
+        self,
+        config: AuralithConfig,
+        request: TaskRequest,
+        selection: ProfileSelectionOutcome,
+        *,
+        now: datetime | None = None,
+    ) -> RoutingOutcome:
+        """Validate one already-selected profile without trying a lower-priority option."""
+
+        if not selection.is_success:
+            return self._failure(
+                selection.error_code or RoutingErrorCode.PROFILE_SELECTION_REQUIRED,
+                selection.message or "No profile was selected.",
+            )
+
+        profile = selection.profile
+        source = selection.source
+        assert profile is not None
+        assert source is not None
+
         if not profile.enabled:
             return self._failure(
                 RoutingErrorCode.PROFILE_DISABLED,
@@ -196,7 +231,7 @@ class ProfileRouter:
 
         try:
             status = self._provider_checker.check_model(connection, profile.model_id)
-        except Exception as exc:
+        except Exception:
             return self._failure(
                 RoutingErrorCode.PROVIDER_CHECK_FAILED,
                 "The provider/model preflight check failed.",
@@ -212,21 +247,16 @@ class ProfileRouter:
                 status.detail or f"Model {profile.model_id!r} is unavailable on the selected connection.",
             )
 
-        task_capabilities = (
-            {Capability.VISION} if task_type is TaskType.VISION else set()
-        )
-        required = (
-            set(profile.required_capabilities)
-            | set(request.required_capabilities)
-            | task_capabilities
-        )
+        required = set(profile.required_capabilities) | set(request.required_capabilities)
+        if TaskType(request.task_type) is TaskType.VISION:
+            required.add(Capability.VISION)
+
         verification = profile.capability_verification
         if verification is None:
             return self._failure(
                 RoutingErrorCode.CAPABILITY_VERIFICATION_MISSING,
                 "Required capabilities have not been verified for the selected model.",
             )
-
         if (
             verification.provider_connection_id != connection.id
             or verification.model_id != profile.model_id
@@ -278,6 +308,24 @@ class ProfileRouter:
                 )
 
         return RoutingOutcome(profile=profile, connection=connection, source=source)
+
+    def route(
+        self,
+        config: AuralithConfig,
+        request: TaskRequest,
+        *,
+        now: datetime | None = None,
+    ) -> RoutingOutcome:
+        """Select and validate a profile; never fall through after selection."""
+
+        selection = self.select_profile(config, request)
+        return self.validate_selection(config, request, selection, now=now)
+
+    @staticmethod
+    def _selection_failure(
+        code: RoutingErrorCode, message: str
+    ) -> ProfileSelectionOutcome:
+        return ProfileSelectionOutcome(error_code=code, message=message)
 
     @staticmethod
     def _failure(code: RoutingErrorCode, message: str) -> RoutingOutcome:
