@@ -113,6 +113,71 @@ Additional routing rules:
 - Never silently substitute another model/provider, send data to a cloud service, or incur provider charges.
 - Routing must be deterministic and independently unit-testable. It must not infer capabilities from model names.
 
+## 0.4e profile router design contract
+
+**Design approved; implementation pending.** The router is a standalone, deterministic application service. This section narrows the routing contract for implementation and focused tests; it does not claim that routing is already implemented.
+
+### Stable task identifiers
+
+Built-in task types use stable lowercase snake_case identifiers. Their user-facing labels are separate and may be translated or changed without changing persisted assignments.
+
+Initial identifiers:
+
+| Identifier | Display meaning |
+|---|---|
+| `general_chat` | General conversation and everyday assistance |
+| `coding` | Software development and code tasks |
+| `research` | Research and technical analysis |
+| `vision` | Tasks that require image/vision input |
+| `background_task` | User-approved background work |
+
+The router accepts only registered task identifiers. An unknown identifier is an invalid task request and must produce a clear error; it must not accidentally match a different assignment or fall through to a default profile. New built-in identifiers are added deliberately with tests. Display names, translated labels, and profile template names are never used as routing keys.
+
+### Resolution contract
+
+The router receives a validated configuration snapshot and a task request containing the active workspace ID (when applicable), registered task type, optional explicit profile ID, and required capabilities.
+
+It examines candidates in this order:
+
+1. Explicit profile ID on the current task.
+2. Assignment for the task type in the active workspace.
+3. Default profile of the active workspace.
+4. Explicitly configured global default.
+5. No candidate: return a result requiring the user to choose or configure a profile.
+
+A missing candidate at a priority level allows the router to examine the next level. Once a candidate is selected, however, any invalidity blocks routing; the router must not skip that candidate and silently use a lower-priority profile. This applies to disabled or missing profiles, disabled/missing provider connections, unavailable models, and capability failures. A referenced workspace ID that does not exist is an invalid request, not permission to use another workspace. If there is no active workspace, workspace assignments/defaults are simply not considered; an explicit task profile or configured global default may still apply.
+
+The router returns the selected profile ID, provider connection ID, exact model ID, and a structured success or failure result. It does not mutate profiles, assignments, or configuration. An explicit task override is scoped to that task only.
+
+### Validation and dispatch boundary
+
+Selection and pre-dispatch validation must be separable and independently testable. The router receives provider/model status through an injected registry or validation interface; it does not infer support from model names or silently construct a different connection.
+
+Before dispatch, validation checks:
+
+- The selected profile is enabled.
+- Its referenced provider connection exists and is enabled.
+- The exact model ID is available on that exact provider connection.
+- Every capability required by the task is verified as supported for that exact connection/model pair.
+- Capability verification exists, matches the selected connection/model, and is sufficiently current according to the capability-verification policy. Missing, mismatched, or stale verification is treated as unknown, not supported.
+
+A provider that is unreachable, an unavailable model, or a capability state of unsupported/unknown produces a structured failure with a reason and actionable detail. No request content is sent when pre-dispatch validation fails. The router itself does not retry, switch providers/models, or make privacy/consent decisions; those remain explicit responsibilities of the dispatch and privacy layers. Dispatch must use only the exact connection and model returned by a successful routing result.
+
+The router is deterministic for a given configuration snapshot, task request, and injected provider/model status. Unit tests use fake interfaces and must not require a running provider, downloaded model, network request, or paid API.
+
+### 0.4e focused acceptance criteria
+
+1. Each registered task identifier resolves independently of its display label; unknown task identifiers are rejected.
+2. All five routing priorities are tested, including the no-candidate case.
+3. A missing candidate permits checking the next priority, but an invalid selected candidate blocks rather than silently falling through.
+4. Workspace assignments are read only from the active workspace; an invalid active workspace ID is reported.
+5. Explicit task selection does not mutate saved assignments or profile configuration.
+6. Successful routing returns the exact profile, provider connection, and model IDs selected.
+7. Disabled profiles/connections, unavailable providers/models, and missing, mismatched, stale, unsupported, or unknown capabilities produce explicit failures.
+8. Failed pre-dispatch validation does not invoke a provider request.
+9. No test depends on a real provider, model download, network access, or paid API.
+10. The router does not perform retries or hidden provider/model substitution.
+
 ## Capability model
 
 Adapters and model records should report, where applicable:
