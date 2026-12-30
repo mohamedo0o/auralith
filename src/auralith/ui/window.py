@@ -74,7 +74,7 @@ class _TaskThread(QThread):
             self.succeeded.emit(self._task())
         except (ProviderError, ValueError) as exc:
             self.failed.emit(str(exc))
-        except Exception:
+        except Exception:  # noqa: BLE001 - keep unexpected worker failures out of the UI.
             # Keep unexpected implementation details out of the user-facing UI.
             self.failed.emit("An unexpected error occurred while contacting the model provider.")
 
@@ -161,7 +161,7 @@ class MainWindow(QMainWindow):
             button.setObjectName("nav")
             button.setProperty("active", active)
             button.setCursor(Qt.CursorShape.PointingHandCursor)
-            if label.endswith("History") or label.endswith("Projects"):
+            if label.endswith(("History", "Projects")):
                 button.clicked.connect(lambda _checked=False, name=label: self._show_unavailable(name.strip(" ◷▧")))
             else:
                 button.clicked.connect(self._reset_conversation)
