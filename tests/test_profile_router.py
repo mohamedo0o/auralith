@@ -117,6 +117,21 @@ def test_profile_selection_is_pure_and_does_not_check_provider():
     assert checker.calls == []
 
 
+def test_validation_rechecks_selected_profile_in_current_config():
+    config = make_config()
+    checker = FakeProviderChecker()
+    router = ProfileRouter(checker)
+    selection = router.select_profile(
+        config, TaskRequest("coding", workspace_id=WORKSPACE_ID)
+    )
+    config.profiles = [item for item in config.profiles if item.id != PROFILE_A]
+    outcome = router.validate_selection(
+        config, TaskRequest("coding", workspace_id=WORKSPACE_ID), selection, now=NOW
+    )
+    assert outcome.error_code == RoutingErrorCode.PROFILE_NOT_FOUND
+    assert checker.calls == []
+
+
 def test_explicit_profile_has_highest_priority():
     config = make_config()
     outcome = ProfileRouter(FakeProviderChecker()).route(
