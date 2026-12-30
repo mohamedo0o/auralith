@@ -86,3 +86,20 @@ def test_create_profile_rejects_model_not_installed(runtime):
 
     with pytest.raises(ProviderError, match="no longer installed"):
         service.create_profile("Missing", "not-installed:latest")
+
+
+def test_global_default_is_used_when_no_task_override(runtime):
+    service, provider, _store = runtime
+    service.create_profile("Default profile", "local-test:latest")
+    default_id = service.config.profiles[0].id
+    service.set_global_default(default_id)
+
+    outcome, response = service.route_chat(
+        [ChatMessage(role="user", content="hello")]
+    )
+
+    assert outcome.is_success
+    assert outcome.profile is not None
+    assert outcome.profile.id == default_id
+    assert response is not None
+    assert provider.chat_models == ["local-test:latest"]
