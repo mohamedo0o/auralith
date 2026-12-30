@@ -6,7 +6,6 @@ from collections.abc import Callable, Mapping
 from copy import deepcopy
 from typing import Any
 
-
 CURRENT_CONFIG_SCHEMA_VERSION = 1
 ConfigMigration = Callable[[dict[str, Any]], dict[str, Any]]
 CONFIG_MIGRATIONS: dict[int, ConfigMigration] = {}

@@ -22,12 +22,12 @@ from auralith.config.store import ConfigLoadError, ConfigSaveError, ConfigStore
 
 __all__ = [
     "BUILTIN_PROFILE_TEMPLATES",
+    "CONFIG_MIGRATIONS",
+    "CURRENT_CONFIG_SCHEMA_VERSION",
     "AuralithConfig",
     "Capability",
     "CapabilityStatus",
     "CapabilityVerification",
-    "CONFIG_MIGRATIONS",
-    "CURRENT_CONFIG_SCHEMA_VERSION",
     "ConfigLoadError",
     "ConfigMigrationError",
     "ConfigSaveError",
