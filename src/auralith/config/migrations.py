@@ -9,6 +9,7 @@ from typing import Any
 
 CURRENT_CONFIG_SCHEMA_VERSION = 1
 ConfigMigration = Callable[[dict[str, Any]], dict[str, Any]]
+CONFIG_MIGRATIONS: dict[int, ConfigMigration] = {}
 
 
 class ConfigMigrationError(Exception):
@@ -33,16 +34,16 @@ def migrate_config_payload(
     if isinstance(version, bool) or not isinstance(version, int):
         raise ConfigMigrationError("Configuration schema_version must be an integer.")
     if version < 1:
-        raise ConfigMigrationError(f"Unsupported configuration schema version: {version}.")
-    if target_version < 1:
-        raise ValueError("Target schema version must be at least 1.")
+        raise ConfigMigrationError(f"Unsupported configuration schema_version: {version}.")
+    if isinstance(target_version, bool) or not isinstance(target_version, int) or target_version < 1:
+        raise ValueError("Target schema version must be a positive integer.")
     if version > target_version:
         raise ConfigMigrationError(
             f"Configuration schema version {version} is newer than supported "
             f"version {target_version}."
         )
 
-    registry = migrations or {}
+    registry = CONFIG_MIGRATIONS if migrations is None else migrations
     migrated = deepcopy(payload)
 
     while version < target_version:
@@ -63,7 +64,11 @@ def migrate_config_payload(
                 f"Migration from schema version {version} did not return an object."
             )
         next_version = next_payload.get("schema_version")
-        if isinstance(next_version, bool) or next_version != version + 1:
+        if (
+            isinstance(next_version, bool)
+            or not isinstance(next_version, int)
+            or next_version != version + 1
+        ):
             raise ConfigMigrationError(
                 f"Migration from schema version {version} must produce schema "
                 f"version {version + 1}."
