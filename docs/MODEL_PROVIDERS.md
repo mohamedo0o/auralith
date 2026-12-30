@@ -7,8 +7,8 @@ Auralith is provider-independent by design. Users choose local models or configu
 - **Provider adapter:** an integration/runtime implementation, such as Ollama or a supported cloud API.
 - **Provider connection:** a configured instance of an adapter, with connection settings and a reference to credentials stored separately. One adapter may have multiple connections.
 - **Model:** an exact, provider-connection-scoped model identifier and metadata reported by the provider or explicitly configured and verified.
-- **Profile:** a reusable user configuration selecting one provider connection/model pair and supported settings.
-- **Workspace:** a user-facing area such as Everyday Assistant or CyberLab, with its own optional default profile.
+- **Profile:** a reusable user configuration selecting one provider connection/model pair and supported settings. A profile is independent of a workspace and can be shared across multiple workspaces.
+- **Workspace:** a user-facing area such as Everyday Assistant or CyberLab, with its own optional default profile and task-specific assignments.
 - **Task type:** the kind of work being performed, such as general chat, coding, research, vision, or a background job.
 - **Router:** resolves a task using explicit profile selection and workspace assignments, then validates availability/capabilities before dispatch.
 
@@ -24,7 +24,7 @@ The initial profile templates are:
 - Vision — image understanding; does not itself grant screen-capture permission.
 - Background Tasks — bounded, user-approved longer-running work.
 
-Users may create custom profiles. Each profile independently selects its provider connection and provider-scoped model. Profiles may be assigned as workspace defaults or to workspace/task types and overridden for an individual task. See [AI profiles and task routing](AI_PROFILES.md) for the authoritative design and acceptance criteria.
+Users may create custom profiles. Each profile independently selects its provider connection and provider-scoped model. A profile may be assigned as the default or to task types in multiple workspaces; assignments reference the same profile rather than creating copies. Changing one workspace's assignment does not change another's. Editing or disabling a shared profile affects every assignment referencing it, so the UI must show those affected workspaces. See [AI profiles and task routing](AI_PROFILES.md) for the authoritative design and acceptance criteria.
 
 ## Provider categories
 
@@ -49,7 +49,7 @@ The authoritative routing order is:
 4. Global default profile, only if the user explicitly configured one.
 5. Otherwise, ask the user to configure/select a profile.
 
-Workspace defaults are independent; assignments do not implicitly carry between workspaces. Never silently fall back to another model/provider or send content to a cloud service. Preserve the selected profile on failure and explain provider, model, authentication, timeout, rate-limit, cancellation, and capability errors where possible. A user-approved provider/model change applies only to the current task unless the user explicitly saves it.
+Workspace defaults are independent; assignments do not implicitly carry between workspaces. Profiles may be shared, but workspace assignment changes are local to the workspace being edited. Never silently fall back to another model/provider or send content to a cloud service. Preserve the selected profile on failure and explain provider, model, authentication, timeout, rate-limit, cancellation, and capability errors where possible. A user-approved provider/model change applies only to the current task unless the user explicitly saves it.
 
 ## Bring your own key (BYOK)
 
