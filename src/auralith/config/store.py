@@ -10,6 +10,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from auralith.config.migrations import ConfigMigrationError, migrate_config_payload
 from auralith.config.models import AuralithConfig
 
 
@@ -50,7 +51,7 @@ class ConfigStore:
         self.path = Path(path)
 
     def load(self) -> AuralithConfig:
-        """Load and validate the file; never replace a malformed existing file."""
+        """Load, migrate, and validate a file without modifying the source file."""
 
         try:
             raw_text = self.path.read_text(encoding="utf-8")
@@ -67,10 +68,17 @@ class ConfigStore:
                 object_pairs_hook=_unique_object_keys,
                 parse_constant=_reject_nonstandard_constant,
             )
-            return AuralithConfig.model_validate(payload)
-        except (json.JSONDecodeError, UnicodeError, ValueError, ValidationError) as exc:
+            migrated_payload = migrate_config_payload(payload)
+            return AuralithConfig.model_validate(migrated_payload)
+        except (
+            json.JSONDecodeError,
+            UnicodeError,
+            ValueError,
+            ValidationError,
+            ConfigMigrationError,
+        ) as exc:
             raise ConfigLoadError(
-                f"Configuration file '{self.path}' is invalid: {exc}"
+                f"Configuration file '{self.path}' is invalid or cannot be migrated: {exc}"
             ) from exc
 
     def save(self, config: AuralithConfig) -> None:
