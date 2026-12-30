@@ -8,16 +8,15 @@ from uuid import UUID, uuid4
 from auralith.ai import ChatMessage, ChatResponse, OllamaProvider, ProviderError, ProviderRegistry
 from auralith.ai.base import AIProvider
 from auralith.config import (
-    AuralithConfig,
     Capability,
     CapabilityStatus,
     CapabilityVerification,
     ConfigStore,
     Profile,
     ProfileTemplateId,
+    ProfileRouter,
     ProviderConnection,
     ProviderModelStatus,
-    ProfileRouter,
     RoutingOutcome,
     TaskRequest,
     TaskType,
@@ -34,9 +33,13 @@ class _OllamaModelChecker:
         self, connection: ProviderConnection, model_id: str
     ) -> ProviderModelStatus:
         if connection.adapter_id != "ollama":
-            return ProviderModelStatus(False, False, "The selected adapter is not supported here.")
+            return ProviderModelStatus(
+                False, False, "The selected adapter is not supported here."
+            )
         if connection.endpoint and connection.endpoint.rstrip("/") != self._provider.base_url:
-            return ProviderModelStatus(False, False, "The configured Ollama endpoint does not match.")
+            return ProviderModelStatus(
+                False, False, "The configured Ollama endpoint does not match."
+            )
         try:
             available = {model.identifier for model in self._provider.list_models()}
         except ProviderError:
@@ -62,7 +65,8 @@ class OllamaProfileRuntime:
 
     def _ensure_connection(self) -> ProviderConnection:
         matches = [
-            item for item in self.config.provider_connections
+            item
+            for item in self.config.provider_connections
             if item.adapter_id == self.provider.provider_id
             and (item.endpoint or self.provider.base_url) == self.provider.base_url
         ]
@@ -116,7 +120,9 @@ class OllamaProfileRuntime:
         self.config.global_default_profile_id = profile_id
         self.store.save(self.config)
 
-    def route_chat(self, messages: list[ChatMessage], profile_id: UUID | None = None) -> tuple[RoutingOutcome, ChatResponse | None]:
+    def route_chat(
+        self, messages: list[ChatMessage], profile_id: UUID | None = None
+    ) -> tuple[RoutingOutcome, ChatResponse | None]:
         """Route a chat task and dispatch only through the exact selected connection."""
         outcome = self.router.route(
             self.config,
