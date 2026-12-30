@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from typing import Protocol
 from uuid import UUID
@@ -265,7 +265,7 @@ class ProfileRouter:
                 "Capability verification does not match the selected provider connection and model.",
             )
 
-        current_time = now or datetime.now(timezone.utc)
+        current_time = now or datetime.now(UTC)
         if current_time.tzinfo is None or current_time.utcoffset() is None:
             return self._failure(
                 RoutingErrorCode.CAPABILITY_VERIFICATION_STALE,
@@ -308,7 +308,7 @@ class ProfileRouter:
 
         try:
             status = self._provider_checker.check_model(connection, profile.model_id)
-        except Exception:
+        except Exception:  # noqa: BLE001 - isolate unexpected provider adapter failures.
             return self._failure(
                 RoutingErrorCode.PROVIDER_CHECK_FAILED,
                 "The provider/model preflight check failed.",
