@@ -18,6 +18,16 @@ from auralith.config.models import (
     ProviderConnection,
     Workspace,
 )
+from auralith.config.router import (
+    ProfileRouter,
+    ProviderModelChecker,
+    ProviderModelStatus,
+    RoutingErrorCode,
+    RoutingOutcome,
+    RoutingSource,
+    TaskRequest,
+    TaskType,
+)
 from auralith.config.store import ConfigLoadError, ConfigSaveError, ConfigStore
 
 __all__ = [
@@ -33,6 +43,14 @@ __all__ = [
     "ConfigSaveError",
     "ConfigStore",
     "Profile",
+    "ProfileRouter",
+    "ProviderModelChecker",
+    "ProviderModelStatus",
+    "RoutingErrorCode",
+    "RoutingOutcome",
+    "RoutingSource",
+    "TaskRequest",
+    "TaskType",
     "ProfileTemplateDefinition",
     "ProfileTemplateId",
     "ProviderConnection",
