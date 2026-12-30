@@ -1,4 +1,4 @@
-"""Configuration schemas and built-in profile templates."""
+"""Configuration schemas, persistence, and built-in profile templates."""
 
 from auralith.config.models import (
     BUILTIN_PROFILE_TEMPLATES,
@@ -12,6 +12,7 @@ from auralith.config.models import (
     ProviderConnection,
     Workspace,
 )
+from auralith.config.store import ConfigLoadError, ConfigSaveError, ConfigStore
 
 __all__ = [
     "AuralithConfig",
@@ -19,6 +20,9 @@ __all__ = [
     "Capability",
     "CapabilityStatus",
     "CapabilityVerification",
+    "ConfigLoadError",
+    "ConfigSaveError",
+    "ConfigStore",
     "Profile",
     "ProfileTemplateDefinition",
     "ProfileTemplateId",
