@@ -20,6 +20,7 @@ from auralith.config.models import (
 )
 from auralith.config.router import (
     ProfileRouter,
+    ProfileSelectionOutcome,
     ProviderModelChecker,
     ProviderModelStatus,
     RoutingErrorCode,
@@ -44,6 +45,7 @@ __all__ = [
     "ConfigStore",
     "Profile",
     "ProfileRouter",
+    "ProfileSelectionOutcome",
     "ProviderModelChecker",
     "ProviderModelStatus",
     "RoutingErrorCode",
