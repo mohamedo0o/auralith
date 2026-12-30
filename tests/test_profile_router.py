@@ -310,7 +310,7 @@ def test_provider_checker_exception_is_reported_without_fallback():
         make_config(), TaskRequest("coding", workspace_id=WORKSPACE_ID), now=NOW
     )
     assert outcome.error_code == RoutingErrorCode.PROVIDER_CHECK_FAILED
-    assert "preflight unavailable" in outcome.message
+    assert outcome.message == "The provider/model preflight check failed."
 
 
 def test_success_returns_exact_profile_connection_and_model():
