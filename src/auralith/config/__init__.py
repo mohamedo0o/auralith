@@ -1,6 +1,7 @@
 """Configuration schemas, migrations, persistence, and built-in templates."""
 
 from auralith.config.migrations import (
+    CONFIG_MIGRATIONS,
     CURRENT_CONFIG_SCHEMA_VERSION,
     ConfigMigrationError,
     migrate_config_payload,
@@ -25,6 +26,7 @@ __all__ = [
     "Capability",
     "CapabilityStatus",
     "CapabilityVerification",
+    "CONFIG_MIGRATIONS",
     "CURRENT_CONFIG_SCHEMA_VERSION",
     "ConfigLoadError",
     "ConfigMigrationError",
