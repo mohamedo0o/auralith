@@ -46,6 +46,7 @@ class RoutingErrorCode(StrEnum):
     MODEL_UNAVAILABLE = "model_unavailable"
     PROVIDER_CHECK_FAILED = "provider_check_failed"
     CAPABILITY_VERIFICATION_MISSING = "capability_verification_missing"
+    CAPABILITY_VERIFICATION_MISMATCH = "capability_verification_mismatch"
     CAPABILITY_VERIFICATION_STALE = "capability_verification_stale"
     CAPABILITY_UNSUPPORTED = "capability_unsupported"
     CAPABILITY_UNKNOWN = "capability_unknown"
@@ -224,6 +225,15 @@ class ProfileRouter:
             return self._failure(
                 RoutingErrorCode.CAPABILITY_VERIFICATION_MISSING,
                 "Required capabilities have not been verified for the selected model.",
+            )
+
+        if (
+            verification.provider_connection_id != connection.id
+            or verification.model_id != profile.model_id
+        ):
+            return self._failure(
+                RoutingErrorCode.CAPABILITY_VERIFICATION_MISMATCH,
+                "Capability verification does not match the selected provider connection and model.",
             )
 
         current_time = now or datetime.now(timezone.utc)
