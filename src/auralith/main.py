@@ -7,6 +7,7 @@ def main() -> int:
     """Launch the desktop UI, or explain how to install its optional dependency."""
     try:
         from PySide6.QtWidgets import QMessageBox
+
         from auralith.config import ConfigLoadError, ConfigSaveError
         from auralith.ui.window import MainWindow, create_application
     except ImportError as exc:
