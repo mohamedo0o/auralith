@@ -375,16 +375,25 @@ class MainWindow(QMainWindow):
         name, accepted = QInputDialog.getText(self, "Create local profile", "Profile name:")
         if not accepted:
             return
-        try:
-            profile = self.runtime.create_profile(name, str(self.model_picker.currentData()))
-        except (ProviderError, ValueError) as exc:
-            QMessageBox.warning(self, "Could not create profile", str(exc))
-            return
+        model_id = str(self.model_picker.currentData())
+        self.create_profile_button.setEnabled(False)
+        self.profile_picker.setEnabled(False)
+        self.default_profile_button.setEnabled(False)
+        self._start_task(
+            lambda: self.runtime.create_profile(name, model_id),
+            self._on_profile_created,
+        )
+
+    def _on_profile_created(self, profile: Any) -> None:
         self._refresh_profiles()
         index = self.profile_picker.findData(profile.id)
         if index >= 0:
             self.profile_picker.setCurrentIndex(index)
-        self._add_message("AURALITH", f"Created local profile '{profile.name}' for {profile.model_id}. It is selected for this conversation; use Set default to save it as the global default.")
+        self._add_message(
+            "AURALITH",
+            f"Created local profile '{profile.name}' for {profile.model_id}. "
+            "It is selected for this conversation; use Set default to save it as the global default.",
+        )
 
     def _set_default_profile(self) -> None:
         profile_id = self.profile_picker.currentData()
