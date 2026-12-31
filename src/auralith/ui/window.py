@@ -60,6 +60,7 @@ QPushButton#send:hover { background: #b0d1ff; }
 QPushButton#send:disabled { color: #6e7d98; background: #263653; }
 QPushButton#secondary { color: #aebbd4; background: #18243b; border: 1px solid #2a3b5d; border-radius: 9px; padding: 8px 12px; }
 QPushButton#secondary:hover { background: #223353; }
+QPushButton#secondary:disabled { color: #66748f; background: #121c30; border-color: #202b42; }
 QComboBox#modelPicker { color: #dce5f8; background: #18243b; border: 1px solid #2a3b5d; border-radius: 8px; padding: 6px 9px; min-width: 150px; }
 QComboBox#modelPicker QAbstractItemView { color: #dce5f8; background: #18243b; selection-background-color: #315a91; }
 QScrollArea { border: 0; background: transparent; }
@@ -289,55 +290,61 @@ class MainWindow(QMainWindow):
     def _build_topbar(self) -> QFrame:
         bar = QFrame()
         bar.setObjectName("topbar")
-        row = QHBoxLayout(bar)
-        row.setContentsMargins(16, 11, 16, 11)
-        title = QLabel("Workspace")
-        title.setObjectName("pageTitle")
-        row.addWidget(title)
-        row.addStretch(1)
+        column = QVBoxLayout(bar)
+        column.setContentsMargins(16, 12, 16, 12)
+        column.setSpacing(10)
 
+        heading_row = QHBoxLayout()
+        title = QLabel("Everyday assistant")
+        title.setObjectName("pageTitle")
+        heading_row.addWidget(title)
+        heading_row.addStretch(1)
+        self.status_label = QLabel("●  CHECKING OLLAMA…")
+        self.status_label.setObjectName("status")
+        heading_row.addWidget(self.status_label)
+        column.addLayout(heading_row)
+
+        controls_row = QHBoxLayout()
+        controls_row.setSpacing(8)
         self.model_picker = QComboBox()
         self.model_picker.setObjectName("modelPicker")
         self.model_picker.setPlaceholderText("No models installed")
+        self.model_picker.setMinimumWidth(145)
         self.model_picker.setEnabled(False)
-        row.addWidget(self.model_picker)
+        controls_row.addWidget(self.model_picker)
 
         self.install_model_button = QPushButton("Install model")
         self.install_model_button.setObjectName("secondary")
         self.install_model_button.clicked.connect(self._install_model)
-        row.addWidget(self.install_model_button)
+        controls_row.addWidget(self.install_model_button)
 
         self.profile_picker = QComboBox()
         self.profile_picker.setObjectName("modelPicker")
-        self.profile_picker.setMinimumWidth(170)
+        self.profile_picker.setMinimumWidth(155)
         self.profile_picker.currentIndexChanged.connect(self._update_profile_controls)
-        row.addWidget(self.profile_picker)
+        controls_row.addWidget(self.profile_picker)
 
-        self.profile_detail_label = QLabel("No profile selected")
-        self.profile_detail_label.setObjectName("muted")
-        self.profile_detail_label.setMinimumWidth(150)
-        row.addWidget(self.profile_detail_label)
-
-        self.create_profile_button = QPushButton("Create profile")
+        self.create_profile_button = QPushButton("New profile")
         self.create_profile_button.setObjectName("secondary")
         self.create_profile_button.setEnabled(False)
         self.create_profile_button.clicked.connect(self._create_profile)
-        row.addWidget(self.create_profile_button)
+        controls_row.addWidget(self.create_profile_button)
 
         self.default_profile_button = QPushButton("Set default")
         self.default_profile_button.setObjectName("secondary")
         self.default_profile_button.setEnabled(False)
         self.default_profile_button.clicked.connect(self._set_default_profile)
-        row.addWidget(self.default_profile_button)
+        controls_row.addWidget(self.default_profile_button)
 
         self.refresh_button = QPushButton("Refresh")
         self.refresh_button.setObjectName("secondary")
         self.refresh_button.clicked.connect(self._refresh_models)
-        row.addWidget(self.refresh_button)
+        controls_row.addWidget(self.refresh_button)
+        column.addLayout(controls_row)
 
-        self.status_label = QLabel("●  CHECKING OLLAMA…")
-        self.status_label.setObjectName("status")
-        row.addWidget(self.status_label)
+        self.profile_detail_label = QLabel("Choose a model profile to begin")
+        self.profile_detail_label.setObjectName("muted")
+        column.addWidget(self.profile_detail_label)
         return bar
 
     def _build_hero(self) -> QFrame:
