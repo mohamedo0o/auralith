@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
+from threading import Event
 from typing import Any
 
 from PySide6.QtCore import QStandardPaths, Qt, QThread, QTimer, Signal
@@ -11,6 +12,7 @@ from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
+    QDialog,
     QFrame,
     QHBoxLayout,
     QInputDialog,
@@ -19,6 +21,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPushButton,
+    QProgressBar,
     QScrollArea,
     QSizePolicy,
     QVBoxLayout,
@@ -82,6 +85,85 @@ class _TaskThread(QThread):
             self.failed.emit("An unexpected error occurred while contacting the model provider.")
 
 
+
+class _ModelPullThread(QThread):
+    """Download one explicitly requested Ollama model away from the GUI thread."""
+
+    progress = Signal(object)
+    succeeded = Signal()
+    failed = Signal(str)
+
+    def __init__(self, provider: Any, model: str, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._provider = provider
+        self._model = model
+        self.cancel_event = Event()
+
+    def run(self) -> None:
+        try:
+            self._provider.pull_model(
+                self._model,
+                progress_callback=self.progress.emit,
+                cancel_event=self.cancel_event,
+            )
+            self.succeeded.emit()
+        except (ProviderError, ValueError) as exc:
+            self.failed.emit(str(exc))
+        except Exception:  # noqa: BLE001 - keep unexpected worker failures out of the UI.
+            self.failed.emit("An unexpected error occurred while installing the model.")
+
+
+class _ModelPullDialog(QDialog):
+    """Visible progress and cancellation controls for an Ollama model download."""
+
+    def __init__(self, model: str, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("Installing Ollama model")
+        self.setMinimumWidth(430)
+        self.setModal(True)
+        layout = QVBoxLayout(self)
+        self.status_label = QLabel(f"Preparing to install {model}…")
+        self.status_label.setWordWrap(True)
+        layout.addWidget(self.status_label)
+        self.progress_bar = QProgressBar()
+        self.progress_bar.setRange(0, 0)
+        layout.addWidget(self.progress_bar)
+        self.cancel_button = QPushButton("Cancel download")
+        self.cancel_button.setObjectName("secondary")
+        self.cancel_button.clicked.connect(self._request_cancel)
+        layout.addWidget(self.cancel_button)
+
+    def _request_cancel(self) -> None:
+        self.cancel_button.setEnabled(False)
+        self.status_label.setText(
+            "Cancellation requested. Waiting for the current Ollama network read to finish…"
+        )
+
+    def update_progress(self, update: dict[str, Any]) -> None:
+        if not self.cancel_button.isEnabled():
+            return
+        status = str(update.get("status", "Downloading"))[:100]
+        total = update.get("total")
+        completed = update.get("completed")
+        if (
+            isinstance(total, int)
+            and not isinstance(total, bool)
+            and total > 0
+            and isinstance(completed, int)
+            and not isinstance(completed, bool)
+            and completed >= 0
+        ):
+            bounded = min(completed, total)
+            self.progress_bar.setRange(0, 100)
+            self.progress_bar.setValue(int(bounded * 100 / total))
+            self.status_label.setText(
+                f"{status} — {bounded / 1_000_000:.1f} / {total / 1_000_000:.1f} MB"
+            )
+        else:
+            self.progress_bar.setRange(0, 0)
+            self.status_label.setText(status)
+
+
 class MainWindow(QMainWindow):
     """Auralith desktop shell connected to the local Ollama provider."""
 
@@ -95,7 +177,7 @@ class MainWindow(QMainWindow):
         self.runtime = OllamaProfileRuntime(ConfigStore(config_dir / "config.json"))
         self.models: dict[str, str] = {}
         self.messages: list[ChatMessage] = []
-        self._worker: _TaskThread | None = None
+        self._worker: QThread | None = None
         self._pending_message: str | None = None
         self._pending_message_card: QFrame | None = None
         self._build_ui()
@@ -212,6 +294,11 @@ class MainWindow(QMainWindow):
         self.model_picker.setEnabled(False)
         row.addWidget(self.model_picker)
 
+        self.install_model_button = QPushButton("Install model")
+        self.install_model_button.setObjectName("secondary")
+        self.install_model_button.clicked.connect(self._install_model)
+        row.addWidget(self.install_model_button)
+
         self.profile_picker = QComboBox()
         self.profile_picker.setObjectName("modelPicker")
         self.profile_picker.setMinimumWidth(170)
@@ -307,17 +394,71 @@ class MainWindow(QMainWindow):
         self._worker = worker
         self.new_conversation_button.setEnabled(False)
         self.refresh_button.setEnabled(False)
+        self.install_model_button.setEnabled(False)
         worker.succeeded.connect(on_success)
         worker.failed.connect(self._on_task_failed)
         worker.finished.connect(lambda: self._clear_worker(worker))
         worker.start()
 
-    def _clear_worker(self, worker: _TaskThread) -> None:
+    def _clear_worker(self, worker: QThread) -> None:
         if self._worker is worker:
             self._worker = None
         worker.deleteLater()
         self.refresh_button.setEnabled(True)
+        self.install_model_button.setEnabled(True)
         self._update_profile_controls()
+
+
+    def _install_model(self) -> None:
+        if self._worker is not None:
+            return
+        model, accepted = QInputDialog.getText(
+            self,
+            "Install Ollama model",
+            "Enter an exact Ollama model name (for example, qwen3:4b):",
+        )
+        model = model.strip()
+        if not accepted or not model:
+            return
+        answer = QMessageBox.warning(
+            self,
+            "Confirm model download",
+            f"Auralith will ask Ollama to download '{model}'. "
+            "Model downloads can be several gigabytes and use network bandwidth and disk space. "
+            "Ollama manages the downloaded files. Continue?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Cancel,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+
+        dialog = _ModelPullDialog(model, self)
+        worker = _ModelPullThread(self.runtime.provider, model, self)
+        self._worker = worker
+        self.new_conversation_button.setEnabled(False)
+        self.refresh_button.setEnabled(False)
+        self.install_model_button.setEnabled(False)
+        worker.progress.connect(dialog.update_progress)
+        worker.succeeded.connect(lambda: self._on_model_install_succeeded(model, dialog))
+        worker.failed.connect(lambda error: self._on_model_install_failed(error, dialog))
+        worker.finished.connect(lambda: self._clear_worker(worker))
+        worker.finished.connect(lambda: QTimer.singleShot(100, self._refresh_models))
+        dialog.cancel_button.clicked.connect(worker.cancel_event.set)
+        worker.start()
+        dialog.exec()
+
+    def _on_model_install_succeeded(self, model: str, dialog: _ModelPullDialog) -> None:
+        dialog.accept()
+        self._set_status(f"●  INSTALLED • {model}", ready=True)
+        self._add_message(
+            "AURALITH",
+            f"Ollama confirmed that '{model}' was installed. Refreshing the installed model list.",
+        )
+
+    def _on_model_install_failed(self, error: str, dialog: _ModelPullDialog) -> None:
+        dialog.reject()
+        self._set_status("●  MODEL INSTALLATION FAILED", ready=False)
+        self._add_message("AURALITH", f"Could not install the model: {error}")
 
     def _refresh_models(self) -> None:
         if self._worker is not None:
@@ -349,7 +490,7 @@ class MainWindow(QMainWindow):
             self._add_message(
                 "AURALITH",
                 "Ollama is running, but no models are installed yet. When you're ready, "
-                "download a model with Ollama, then select Refresh. No model was downloaded by Auralith.",
+                "Use Install model to request a download from Ollama, or install one separately and select Refresh. Downloads only start after confirmation.",
             )
 
     def _refresh_profiles(self) -> None:
@@ -417,6 +558,7 @@ class MainWindow(QMainWindow):
             and idle
         )
         self.create_profile_button.setEnabled(has_models and idle)
+        self.install_model_button.setEnabled(idle)
         self.send_button.setEnabled(has_models and has_profile and idle)
         self.profile_picker.setEnabled(self.profile_picker.count() > 0 and idle)
 
