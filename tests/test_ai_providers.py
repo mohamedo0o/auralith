@@ -94,3 +94,74 @@ def test_ollama_chat_requires_model_and_messages() -> None:
         provider.chat("", [ChatMessage(role="user", content="Hi")])
     with pytest.raises(ValueError):
         provider.chat("example:latest", [])
+
+
+
+class FakeStreamResponse:
+    def __init__(self, updates: list[dict]):
+        self.lines = [json.dumps(item).encode("utf-8") + b"\\n" for item in updates]
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def readline(self):
+        return self.lines.pop(0) if self.lines else b""
+
+
+def test_ollama_pull_model_reports_progress_and_sends_explicit_request() -> None:
+    provider = OllamaProvider()
+    progress = []
+    response = FakeStreamResponse([
+        {"status": "pulling", "total": 100, "completed": 40},
+        {"status": "success"},
+    ])
+    with patch("auralith.ai.ollama.urlopen", return_value=response) as mocked:
+        provider.pull_model("example:latest", progress.append)
+
+    request = mocked.call_args.args[0]
+    assert request.full_url.endswith("/api/pull")
+    assert json.loads(request.data) == {"name": "example:latest", "stream": True}
+    assert progress == [
+        {"status": "pulling", "total": 100, "completed": 40},
+        {"status": "success"},
+    ]
+
+
+def test_ollama_pull_model_reports_server_error() -> None:
+    provider = OllamaProvider()
+    response = FakeStreamResponse([{"error": "model not found"}])
+    with (
+        patch("auralith.ai.ollama.urlopen", return_value=response),
+        pytest.raises(ProviderError, match="model not found"),
+    ):
+        provider.pull_model("missing:model")
+
+
+def test_ollama_pull_model_rejects_empty_name() -> None:
+    with pytest.raises(ValueError):
+        OllamaProvider().pull_model("  ")
+
+
+def test_ollama_pull_model_detects_incomplete_stream() -> None:
+    response = FakeStreamResponse([{"status": "pulling", "completed": 1}])
+    with (
+        patch("auralith.ai.ollama.urlopen", return_value=response),
+        pytest.raises(ProviderError, match="before confirming success"),
+    ):
+        OllamaProvider().pull_model("example:latest")
+
+
+def test_ollama_pull_model_honors_cancellation_between_updates() -> None:
+    from threading import Event
+
+    cancel = Event()
+    cancel.set()
+    response = FakeStreamResponse([{"status": "success"}])
+    with (
+        patch("auralith.ai.ollama.urlopen", return_value=response),
+        pytest.raises(ProviderError, match="cancelled"),
+    ):
+        OllamaProvider().pull_model("example:latest", cancel_event=cancel)
