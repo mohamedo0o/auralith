@@ -6,7 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QStandardPaths, QThread, QTimer, Qt, Signal
+from PySide6.QtCore import QStandardPaths, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QApplication,
@@ -432,9 +432,12 @@ class MainWindow(QMainWindow):
         """Return a failed user message to the composer without keeping a duplicate."""
         if self._pending_message is None:
             return
-        if self.messages and self.messages[-1].role == "user":
-            if self.messages[-1].content == self._pending_message:
-                self.messages.pop()
+        if (
+            self.messages
+            and self.messages[-1].role == "user"
+            and self.messages[-1].content == self._pending_message
+        ):
+            self.messages.pop()
         if self._pending_message_card is not None:
             self.conversation_layout.removeWidget(self._pending_message_card)
             self._pending_message_card.deleteLater()
