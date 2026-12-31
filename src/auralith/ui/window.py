@@ -419,7 +419,6 @@ class MainWindow(QMainWindow):
             ("Llama 3.2 3B — lightweight model (llama3.2:3b)", "llama3.2:3b"),
             ("Gemma 3 4B — general-purpose model (gemma3:4b)", "gemma3:4b"),
             ("Mistral 7B — larger general-purpose model (mistral:7b)", "mistral:7b"),
-            ("Enter a custom Ollama model tag…", None),
         ]
         labels = [label for label, _model_id in recommended_models]
         selection, accepted = QInputDialog.getItem(
@@ -434,20 +433,8 @@ class MainWindow(QMainWindow):
             return
 
         model = next(
-            (model_id for label, model_id in recommended_models if label == selection),
-            None,
+            model_id for label, model_id in recommended_models if label == selection
         )
-        if model is None:
-            model, accepted = QInputDialog.getText(
-                self,
-                "Custom Ollama model",
-                "Enter an exact model tag (for example, qwen3:4b):",
-            )
-            if not accepted:
-                return
-            model = model.strip()
-        if not model:
-            return
 
         answer = QMessageBox.warning(
             self,
