@@ -6,7 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QStandardPaths, Qt, QThread, Signal
+from PySide6.QtCore import QStandardPaths, QThread, QTimer, Qt, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QApplication,
@@ -96,6 +96,8 @@ class MainWindow(QMainWindow):
         self.models: dict[str, str] = {}
         self.messages: list[ChatMessage] = []
         self._worker: _TaskThread | None = None
+        self._pending_message: str | None = None
+        self._pending_message_card: QFrame | None = None
         self._build_ui()
         self._refresh_models()
 
@@ -125,13 +127,13 @@ class MainWindow(QMainWindow):
         )
         self.conversation_layout.addStretch(1)
 
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll.setStyleSheet("QScrollArea { background: #0b1020; border: 0; }")
-        scroll.viewport().setStyleSheet("background: #0b1020;")
-        scroll.setWidget(self.conversation)
-        content_layout.addWidget(scroll, 1)
+        self.scroll_area = QScrollArea()
+        self.scroll_area.setWidgetResizable(True)
+        self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.scroll_area.setStyleSheet("QScrollArea { background: #0b1020; border: 0; }")
+        self.scroll_area.viewport().setStyleSheet("background: #0b1020;")
+        self.scroll_area.setWidget(self.conversation)
+        content_layout.addWidget(self.scroll_area, 1)
         content_layout.addWidget(self._build_composer())
 
         footer = QLabel("AURALITH  •  PRE-ALPHA  •  YOUR DESKTOP, YOUR CONTROL")
@@ -168,6 +170,7 @@ class MainWindow(QMainWindow):
             if label.endswith(("History", "Projects")):
                 button.clicked.connect(lambda _checked=False, name=label: self._show_unavailable(name.strip(" ◷▧")))
             else:
+                self.new_conversation_button = button
                 button.clicked.connect(self._reset_conversation)
             column.addWidget(button)
 
@@ -227,10 +230,10 @@ class MainWindow(QMainWindow):
         self.default_profile_button.clicked.connect(self._set_default_profile)
         row.addWidget(self.default_profile_button)
 
-        refresh = QPushButton("Refresh")
-        refresh.setObjectName("secondary")
-        refresh.clicked.connect(self._refresh_models)
-        row.addWidget(refresh)
+        self.refresh_button = QPushButton("Refresh")
+        self.refresh_button.setObjectName("secondary")
+        self.refresh_button.clicked.connect(self._refresh_models)
+        row.addWidget(self.refresh_button)
 
         self.status_label = QLabel("●  CHECKING OLLAMA…")
         self.status_label.setObjectName("status")
@@ -297,6 +300,8 @@ class MainWindow(QMainWindow):
             return
         worker = _TaskThread(task, self)
         self._worker = worker
+        self.new_conversation_button.setEnabled(False)
+        self.refresh_button.setEnabled(False)
         worker.succeeded.connect(on_success)
         worker.failed.connect(self._on_task_failed)
         worker.finished.connect(lambda: self._clear_worker(worker))
@@ -306,6 +311,7 @@ class MainWindow(QMainWindow):
         if self._worker is worker:
             self._worker = None
         worker.deleteLater()
+        self.refresh_button.setEnabled(True)
         self._update_profile_controls()
 
     def _refresh_models(self) -> None:
@@ -371,6 +377,8 @@ class MainWindow(QMainWindow):
         has_models = self.model_picker.count() > 0
         has_profile = selected is not None or self.runtime.config.global_default_profile_id is not None
         idle = self._worker is None
+        self.new_conversation_button.setEnabled(idle)
+        self.model_picker.setEnabled(has_models and idle)
         self.default_profile_button.setEnabled(selected is not None and idle)
         self.create_profile_button.setEnabled(has_models and idle)
         self.send_button.setEnabled(has_models and has_profile and idle)
@@ -420,13 +428,27 @@ class MainWindow(QMainWindow):
         self.status_label.style().unpolish(self.status_label)
         self.status_label.style().polish(self.status_label)
 
+    def _restore_pending_message(self) -> None:
+        """Return a failed user message to the composer without keeping a duplicate."""
+        if self._pending_message is None:
+            return
+        if self.messages and self.messages[-1].role == "user":
+            if self.messages[-1].content == self._pending_message:
+                self.messages.pop()
+        if self._pending_message_card is not None:
+            self.conversation_layout.removeWidget(self._pending_message_card)
+            self._pending_message_card.deleteLater()
+        self.prompt.setText(self._pending_message)
+        self._pending_message = None
+        self._pending_message_card = None
+
     def _on_task_failed(self, error: str) -> None:
-        self._set_status("●  OLLAMA REQUEST FAILED", ready=False)
+        self._set_status("●  REQUEST FAILED — RETRY AVAILABLE", ready=False)
+        self._restore_pending_message()
         self.prompt.setEnabled(True)
-        self.model_picker.setEnabled(self.model_picker.count() > 0)
-        self.create_profile_button.setEnabled(self.model_picker.count() > 0)
         self._update_profile_controls()
         self._add_message("AURALITH", error)
+        self.prompt.setFocus()
 
     def _send_message(self) -> None:
         message = self.prompt.text().strip()
@@ -441,7 +463,8 @@ class MainWindow(QMainWindow):
 
         selected_profile_id = self.profile_picker.currentData()
         self.messages.append(ChatMessage(role="user", content=message))
-        self._add_message("YOU", message)
+        self._pending_message = message
+        self._pending_message_card = self._add_message("YOU", message)
         self.prompt.clear()
         self.prompt.setEnabled(False)
         self.send_button.setEnabled(False)
@@ -454,11 +477,15 @@ class MainWindow(QMainWindow):
     def _on_chat_routed(self, result: Any) -> None:
         outcome, response = result
         if not outcome.is_success or response is None:
-            self._set_status("●  ROUTING BLOCKED", ready=False)
+            self._set_status("●  ROUTING BLOCKED — RETRY AVAILABLE", ready=False)
+            self._restore_pending_message()
             self.prompt.setEnabled(True)
             self._update_profile_controls()
             self._add_message("AURALITH", outcome.message or "The selected profile could not be used. No prompt was sent.")
+            self.prompt.setFocus()
             return
+        self._pending_message = None
+        self._pending_message_card = None
         self.messages.append(ChatMessage(role="assistant", content=response.content))
         self._add_message("AURALITH", response.content)
         self.prompt.setEnabled(True)
@@ -469,7 +496,7 @@ class MainWindow(QMainWindow):
         self._add_message("ROUTING", f"Profile: {profile.name} · Provider: {response.provider} · Model: {response.model} · Source: {source}")
         self.prompt.setFocus()
 
-    def _add_message(self, speaker: str, text: str) -> None:
+    def _add_message(self, speaker: str, text: str) -> QFrame:
         card = QFrame()
         card.setObjectName("message")
         card.setMaximumWidth(760)
@@ -488,8 +515,19 @@ class MainWindow(QMainWindow):
             card,
             alignment=Qt.AlignmentFlag.AlignLeft,
         )
+        QTimer.singleShot(
+            0,
+            lambda: self.scroll_area.verticalScrollBar().setValue(
+                self.scroll_area.verticalScrollBar().maximum()
+            ),
+        )
+        return card
 
     def _reset_conversation(self) -> None:
+        if self._worker is not None:
+            return
+        self._pending_message = None
+        self._pending_message_card = None
         self.messages.clear()
         while self.conversation_layout.count() > 0:
             item = self.conversation_layout.takeAt(0)
