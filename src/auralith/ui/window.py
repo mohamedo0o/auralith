@@ -791,18 +791,54 @@ class MainWindow(QMainWindow):
             return
         conversations = self.history.list_conversations()
         if not conversations:
-            QMessageBox.information(self, "Conversation history", "Your saved conversations will appear here.")
+            QMessageBox.information(
+                self, "Conversation history", "Your saved conversations will appear here."
+            )
             return
         labels = [
-            f"{item.title}  ·  {item.updated_at.astimezone().strftime('%Y-%m-%d %H:%M')}"
+            f"{item.title}  ·  {item.updated_at.astimezone().strftime('%Y-%m-%d %H:%M')}  ·  {item.id.hex[-6:]}"
             for item in conversations
         ]
         selected, accepted = QInputDialog.getItem(
-            self, "Conversation history", "Open a saved conversation:", labels, 0, False
+            self, "Conversation history", "Choose a saved conversation:", labels, 0, False
         )
         if not accepted or not selected:
             return
         conversation = conversations[labels.index(selected)]
+        action, accepted = QInputDialog.getItem(
+            self,
+            "Conversation actions",
+            f"What would you like to do with '{conversation.title}'?",
+            ["Open", "Rename", "Delete"],
+            0,
+            False,
+        )
+        if not accepted:
+            return
+        if action == "Rename":
+            title, confirmed = QInputDialog.getText(
+                self, "Rename conversation", "New conversation name:", text=conversation.title
+            )
+            if confirmed:
+                try:
+                    self.history.rename_conversation(conversation.id, title)
+                except ValueError as exc:
+                    QMessageBox.warning(self, "Could not rename conversation", str(exc))
+            return
+        if action == "Delete":
+            answer = QMessageBox.question(
+                self,
+                "Delete conversation",
+                f"Delete '{conversation.title}' and its saved messages? This cannot be undone.",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+                QMessageBox.StandardButton.Cancel,
+            )
+            if answer == QMessageBox.StandardButton.Yes:
+                self.history.delete_conversation(conversation.id)
+                if self.current_conversation_id == conversation.id:
+                    self._begin_conversation()
+            return
+
         self.current_conversation_id = conversation.id
         self._clear_conversation_view()
         self.messages = self.history.get_messages(conversation.id)
