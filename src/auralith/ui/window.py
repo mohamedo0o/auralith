@@ -424,7 +424,7 @@ class MainWindow(QMainWindow):
         selection, accepted = QInputDialog.getItem(
             self,
             "Choose an Ollama model",
-            "Select a recommended model or enter a custom model tag:",
+            "Select a model to download:",
             labels,
             0,
             False,
