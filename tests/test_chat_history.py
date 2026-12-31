@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 
@@ -64,6 +65,6 @@ def test_invalid_rename_and_missing_conversation_are_rejected(
 
     with pytest.raises(ValueError, match="does not exist"):
         history.append_message(
-            conversation.id.__class__(),
+            uuid4(),
             ChatMessage(role="user", content="Orphaned"),
         )
