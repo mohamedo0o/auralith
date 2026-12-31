@@ -121,6 +121,7 @@ class _ModelPullDialog(QDialog):
         self.setWindowTitle("Installing Ollama model")
         self.setMinimumWidth(430)
         self.setModal(True)
+        self.setWindowFlag(Qt.WindowType.WindowCloseButtonHint, False)
         layout = QVBoxLayout(self)
         self.status_label = QLabel(f"Preparing to install {model}…")
         self.status_label.setWordWrap(True)
