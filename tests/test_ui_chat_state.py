@@ -7,7 +7,7 @@ import pytest
 pytest.importorskip("PySide6")
 
 from auralith.ai import ChatMessage
-from auralith.ui.window import MainWindow  # noqa: E402
+from auralith.ui.window import MainWindow
 
 
 class FakePrompt:
