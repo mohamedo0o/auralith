@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
 from auralith.ai import ChatMessage, ProviderError
 from auralith.ai.profile_runtime import OllamaProfileRuntime
 from auralith.config import ConfigStore
+from auralith.chat_history import ChatHistoryStore
 
 STYLESHEET = """
 QMainWindow, QWidget#root { background: #0b1020; color: #e8ecf8; }
@@ -176,12 +177,16 @@ class MainWindow(QMainWindow):
         self.setStyleSheet(STYLESHEET)
         config_dir = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppConfigLocation))
         self.runtime = OllamaProfileRuntime(ConfigStore(config_dir / "config.json"))
+        data_dir = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation))
+        self.history = ChatHistoryStore(data_dir / "chat-history.sqlite3")
+        self.current_conversation_id = None
         self.models: dict[str, str] = {}
         self.messages: list[ChatMessage] = []
         self._worker: QThread | None = None
         self._pending_message: str | None = None
         self._pending_message_card: QFrame | None = None
         self._build_ui()
+        self._begin_conversation()
         self._refresh_models()
 
     def _build_ui(self) -> None:
@@ -250,8 +255,10 @@ class MainWindow(QMainWindow):
             button.setObjectName("nav")
             button.setProperty("active", active)
             button.setCursor(Qt.CursorShape.PointingHandCursor)
-            if label.endswith(("History", "Projects")):
-                button.clicked.connect(lambda _checked=False, name=label: self._show_unavailable(name.strip(" ◷▧")))
+            if label.endswith("History"):
+                button.clicked.connect(self._show_history)
+            elif label.endswith("Projects"):
+                button.clicked.connect(lambda: self._show_unavailable("Projects"))
             else:
                 self.new_conversation_button = button
                 button.clicked.connect(self._reset_conversation)
@@ -702,7 +709,14 @@ class MainWindow(QMainWindow):
             return
         self._pending_message = None
         self._pending_message_card = None
-        self.messages.append(ChatMessage(role="assistant", content=response.content))
+        user_message = self.messages[-1]
+        assistant_message = ChatMessage(role="assistant", content=response.content)
+        try:
+            self.history.append_message(self.current_conversation_id, user_message)
+            self.history.append_message(self.current_conversation_id, assistant_message)
+        except (OSError, ValueError) as exc:
+            self._add_message("HISTORY", f"Could not save this conversation locally: {exc}")
+        self.messages.append(assistant_message)
         self._add_message("AURALITH", response.content)
         self.prompt.setEnabled(True)
         self.send_button.setEnabled(self.model_picker.count() > 0)
@@ -739,22 +753,59 @@ class MainWindow(QMainWindow):
         )
         return card
 
-    def _reset_conversation(self) -> None:
-        if self._worker is not None:
-            return
-        self._pending_message = None
-        self._pending_message_card = None
+    def _clear_conversation_view(self) -> None:
         self.messages.clear()
         while self.conversation_layout.count() > 0:
             item = self.conversation_layout.takeAt(0)
             widget = item.widget()
             if widget is not None:
                 widget.deleteLater()
+
+    def _begin_conversation(self) -> None:
+        conversation = self.history.create_conversation()
+        self.current_conversation_id = conversation.id
+        self._clear_conversation_view()
         self.conversation_layout.addStretch(1)
         self.conversation_layout.addWidget(
             self._build_hero(), alignment=Qt.AlignmentFlag.AlignHCenter
         )
         self.conversation_layout.addStretch(1)
+
+    def _reset_conversation(self) -> None:
+        if self._worker is not None:
+            return
+        self._pending_message = None
+        self._pending_message_card = None
+        self._begin_conversation()
+
+    def _show_history(self) -> None:
+        conversations = self.history.list_conversations()
+        if not conversations:
+            QMessageBox.information(self, "Conversation history", "Your saved conversations will appear here.")
+            return
+        labels = [
+            f"{item.title}  ·  {item.updated_at.astimezone().strftime('%Y-%m-%d %H:%M')}"
+            for item in conversations
+        ]
+        selected, accepted = QInputDialog.getItem(
+            self, "Conversation history", "Open a saved conversation:", labels, 0, False
+        )
+        if not accepted or not selected:
+            return
+        conversation = conversations[labels.index(selected)]
+        self.current_conversation_id = conversation.id
+        self.messages = self.history.get_messages(conversation.id)
+        self._clear_conversation_view()
+        if not self.messages:
+            self.conversation_layout.addStretch(1)
+            self.conversation_layout.addWidget(
+                self._build_hero(), alignment=Qt.AlignmentFlag.AlignHCenter
+            )
+            self.conversation_layout.addStretch(1)
+        else:
+            for message in self.messages:
+                speaker = "YOU" if message.role == "user" else "AURALITH"
+                self._add_message(speaker, message.content)
 
     def _show_unavailable(self, feature: str) -> None:
         QMessageBox.information(
