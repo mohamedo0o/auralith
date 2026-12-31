@@ -719,6 +719,8 @@ class MainWindow(QMainWindow):
         user_message = self.messages[-1]
         assistant_message = ChatMessage(role="assistant", content=response.content)
         try:
+            if self.current_conversation_id is None:
+                self.current_conversation_id = self.history.create_conversation().id
             self.history.append_message(self.current_conversation_id, user_message)
             self.history.append_message(self.current_conversation_id, assistant_message)
         except (OSError, ValueError) as exc:
@@ -769,8 +771,7 @@ class MainWindow(QMainWindow):
 
     def _begin_conversation(self) -> None:
         self.messages = []
-        conversation = self.history.create_conversation()
-        self.current_conversation_id = conversation.id
+        self.current_conversation_id = None
         self._clear_conversation_view()
         self.conversation_layout.addStretch(1)
         self.conversation_layout.addWidget(
