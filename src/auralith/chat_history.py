@@ -69,16 +69,16 @@ class ChatHistoryStore:
         clean_title = title.strip() or "New conversation"
         now = self._now()
         conversation_id = uuid4()
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             connection.execute(
                 "INSERT INTO conversations(id, title, created_at, updated_at) VALUES (?, ?, ?, ?)",
                 (str(conversation_id), clean_title, now, now),
             )
-        return ConversationSummary(conversation_id, clean_title, datetime.fromisoformat(now),
-                                   datetime.fromisoformat(now))
+        timestamp = datetime.fromisoformat(now)
+        return ConversationSummary(conversation_id, clean_title, timestamp, timestamp)
 
     def list_conversations(self) -> list[ConversationSummary]:
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             rows = connection.execute(
                 "SELECT id, title, created_at, updated_at FROM conversations "
                 "ORDER BY updated_at DESC, created_at DESC"
@@ -94,7 +94,7 @@ class ChatHistoryStore:
         ]
 
     def get_messages(self, conversation_id: UUID) -> list[ChatMessage]:
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             rows = connection.execute(
                 "SELECT role, content FROM messages WHERE conversation_id = ? "
                 "ORDER BY position",
@@ -104,7 +104,7 @@ class ChatHistoryStore:
 
     def append_message(self, conversation_id: UUID, message: ChatMessage) -> None:
         now = self._now()
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             exists = connection.execute(
                 "SELECT 1 FROM conversations WHERE id = ?", (str(conversation_id),)
             ).fetchone()
@@ -130,7 +130,7 @@ class ChatHistoryStore:
         clean_title = title.strip()
         if not clean_title:
             raise ValueError("Conversation title cannot be empty.")
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             cursor = connection.execute(
                 "UPDATE conversations SET title = ?, updated_at = ? WHERE id = ?",
                 (clean_title, self._now(), str(conversation_id)),
@@ -139,7 +139,7 @@ class ChatHistoryStore:
                 raise ValueError("Conversation does not exist.")
 
     def delete_conversation(self, conversation_id: UUID) -> None:
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             cursor = connection.execute(
                 "DELETE FROM conversations WHERE id = ?", (str(conversation_id),)
             )
