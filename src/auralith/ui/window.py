@@ -218,6 +218,11 @@ class MainWindow(QMainWindow):
         self.profile_picker.currentIndexChanged.connect(self._update_profile_controls)
         row.addWidget(self.profile_picker)
 
+        self.profile_detail_label = QLabel("No profile selected")
+        self.profile_detail_label.setObjectName("muted")
+        self.profile_detail_label.setMinimumWidth(150)
+        row.addWidget(self.profile_detail_label)
+
         self.create_profile_button = QPushButton("Create profile")
         self.create_profile_button.setObjectName("secondary")
         self.create_profile_button.setEnabled(False)
@@ -352,17 +357,22 @@ class MainWindow(QMainWindow):
         self.profile_picker.blockSignals(True)
         self.profile_picker.clear()
         default_id = self.runtime.config.global_default_profile_id
-        default_profile = next((p for p in self.runtime.config.profiles if p.id == default_id and p.enabled), None)
-        if default_profile:
-            default_label = f"Global default: {default_profile.name}"
-        elif default_id is not None:
+        default_profile = next((p for p in self.runtime.config.profiles if p.id == default_id), None)
+        if default_profile is None and default_id is not None:
+            default_label = "Global default unavailable (profile missing)"
+        elif default_profile is not None and not default_profile.enabled:
             default_label = "Global default unavailable (profile disabled)"
+        elif default_profile is not None and not self._profile_model_is_available(default_profile):
+            default_label = "Global default unavailable (model or connection missing)"
+        elif default_profile is not None:
+            default_label = f"Global default: {default_profile.name}"
         else:
             default_label = "Use global default (not configured)"
         self.profile_picker.addItem(default_label, None)
         for profile in self.runtime.config.profiles:
             if profile.enabled:
-                self.profile_picker.addItem(f"{profile.name} · {profile.model_id}", profile.id)
+                availability = "" if self._profile_model_is_available(profile) else " · unavailable"
+                self.profile_picker.addItem(f"{profile.name} · {profile.model_id}{availability}", profile.id)
         if current_id is not None:
             index = self.profile_picker.findData(current_id)
             if index >= 0:
@@ -370,19 +380,64 @@ class MainWindow(QMainWindow):
         self.profile_picker.blockSignals(False)
         self._update_profile_controls()
 
+    def _profile_model_is_available(self, profile: Any) -> bool:
+        """Return whether a profile targets this configured Ollama connection and an installed model."""
+        if not profile.enabled or profile.model_id not in self.models.values():
+            return False
+        return any(
+            connection.id == profile.provider_connection_id
+            and connection.adapter_id == self.runtime.provider.provider_id
+            and (connection.endpoint or self.runtime.provider.base_url)
+            == self.runtime.provider.base_url
+            for connection in self.runtime.config.provider_connections
+        )
+
+    def _find_profile(self, profile_id: Any) -> Any | None:
+        return next(
+            (profile for profile in self.runtime.config.profiles if profile.id == profile_id),
+            None,
+        )
+
     def _update_profile_controls(self, *_args: Any) -> None:
         if not hasattr(self, "profile_picker"):
             return
         selected = self.profile_picker.currentData()
         has_models = self.model_picker.count() > 0
-        has_profile = selected is not None or self.runtime.config.global_default_profile_id is not None
+        selected_profile = self._find_profile(selected) if selected is not None else None
+        default_id = self.runtime.config.global_default_profile_id
+        default_profile = self._find_profile(default_id) if default_id is not None else None
+        active_profile = selected_profile if selected is not None else default_profile
+        has_profile = active_profile is not None and self._profile_model_is_available(active_profile)
         idle = self._worker is None
         self.new_conversation_button.setEnabled(idle)
         self.model_picker.setEnabled(has_models and idle)
-        self.default_profile_button.setEnabled(selected is not None and idle)
+        self.default_profile_button.setEnabled(
+            selected_profile is not None
+            and self._profile_model_is_available(selected_profile)
+            and idle
+        )
         self.create_profile_button.setEnabled(has_models and idle)
         self.send_button.setEnabled(has_models and has_profile and idle)
         self.profile_picker.setEnabled(self.profile_picker.count() > 0 and idle)
+
+        if selected is not None:
+            if selected_profile is None:
+                detail = "Selected profile no longer exists"
+            elif not selected_profile.enabled:
+                detail = "Selected profile is disabled"
+            elif not self._profile_model_is_available(selected_profile):
+                detail = "Selected profile's model or connection is unavailable"
+            else:
+                detail = f"Active: {selected_profile.model_id} · Ollama"
+        elif default_profile is None and default_id is not None:
+            detail = "Global default profile is missing"
+        elif default_profile is not None and not self._profile_model_is_available(default_profile):
+            detail = "Global default's model or connection is unavailable"
+        elif default_profile is not None:
+            detail = f"Default: {default_profile.model_id} · Ollama"
+        else:
+            detail = "Create or choose a profile to chat"
+        self.profile_detail_label.setText(detail)
 
     def _create_profile(self) -> None:
         if self.model_picker.count() == 0:
