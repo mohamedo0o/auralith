@@ -413,14 +413,42 @@ class MainWindow(QMainWindow):
     def _install_model(self) -> None:
         if self._worker is not None:
             return
-        model, accepted = QInputDialog.getText(
+
+        recommended_models = [
+            ("Qwen 3 4B — balanced general-purpose model (qwen3:4b)", "qwen3:4b"),
+            ("Llama 3.2 3B — lightweight model (llama3.2:3b)", "llama3.2:3b"),
+            ("Gemma 3 4B — general-purpose model (gemma3:4b)", "gemma3:4b"),
+            ("Mistral 7B — larger general-purpose model (mistral:7b)", "mistral:7b"),
+            ("Enter a custom Ollama model tag…", None),
+        ]
+        labels = [label for label, _model_id in recommended_models]
+        selection, accepted = QInputDialog.getItem(
             self,
-            "Install Ollama model",
-            "Enter an exact Ollama model name (for example, qwen3:4b):",
+            "Choose an Ollama model",
+            "Select a recommended model or enter a custom model tag:",
+            labels,
+            0,
+            False,
         )
-        model = model.strip()
-        if not accepted or not model:
+        if not accepted or not selection:
             return
+
+        model = next(
+            (model_id for label, model_id in recommended_models if label == selection),
+            None,
+        )
+        if model is None:
+            model, accepted = QInputDialog.getText(
+                self,
+                "Custom Ollama model",
+                "Enter an exact model tag (for example, qwen3:4b):",
+            )
+            if not accepted:
+                return
+            model = model.strip()
+        if not model:
+            return
+
         answer = QMessageBox.warning(
             self,
             "Confirm model download",
