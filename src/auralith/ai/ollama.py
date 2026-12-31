@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from threading import Event
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -71,6 +72,69 @@ class OllamaProvider:
                     ModelInfo(identifier=item["name"], display_name=item["name"])
                 )
         return discovered
+
+    def pull_model(
+        self,
+        model: str,
+        progress_callback: Callable[[dict[str, Any]], None] | None = None,
+        cancel_event: Event | None = None,
+    ) -> None:
+        """Download a model from Ollama, forwarding progress updates.
+
+        Cancellation is checked between streamed response lines. A read already
+               in progress is bounded by the provider timeout.
+        """
+        if not model.strip():
+            raise ValueError("A model name must be provided.")
+
+        payload = json.dumps({"name": model.strip(), "stream": True}).encode("utf-8")
+        request = Request(
+            f"{self.base_url}/api/pull",
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        completed = False
+        try:
+            with urlopen(request, timeout=self.timeout) as response:
+                while True:
+                    if cancel_event is not None and cancel_event.is_set():
+                        raise ProviderError("Model installation was cancelled.")
+                    line = response.readline()
+                    if not line:
+                        break
+                    try:
+                        update = json.loads(line.decode("utf-8"))
+                    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                        raise ProviderError(
+                            "Ollama returned an invalid model-download update."
+                        ) from exc
+                    if not isinstance(update, dict):
+                        raise ProviderError(
+                            "Ollama returned an unexpected model-download update."
+                        )
+                    if update.get("error"):
+                        raise ProviderError(
+                            f"Ollama could not install the model: {str(update['error'])[:300]}"
+                        )
+                    if progress_callback is not None:
+                        progress_callback(update)
+                    if update.get("status") == "success":
+                        completed = True
+                        break
+        except HTTPError as exc:
+            raise ProviderError(
+                f"Ollama returned HTTP {exc.code} while installing the model."
+            ) from exc
+        except (URLError, TimeoutError, OSError) as exc:
+            raise ProviderError(
+                "Could not complete the model download. Check that Ollama is running."
+            ) from exc
+
+        if not completed:
+            if cancel_event is not None and cancel_event.is_set():
+                raise ProviderError("Model installation was cancelled.")
+            raise ProviderError("Ollama ended the model download before confirming success.")
 
     def chat(
         self, model: str, messages: Sequence[ChatMessage]
