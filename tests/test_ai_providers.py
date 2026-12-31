@@ -99,7 +99,7 @@ def test_ollama_chat_requires_model_and_messages() -> None:
 
 class FakeStreamResponse:
     def __init__(self, updates: list[dict]):
-        self.lines = [json.dumps(item).encode("utf-8") + b"\\n" for item in updates]
+        self.lines = [json.dumps(item).encode("utf-8") + b"\n" for item in updates]
 
     def __enter__(self):
         return self
