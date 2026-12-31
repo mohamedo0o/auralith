@@ -8,7 +8,7 @@ Auralith is an early-stage Windows desktop assistant project. Its long-term goal
 
 ## Current desktop preview
 
-The PySide6 desktop app includes a dark dashboard/chat layout, navigation, an Ollama connection status, model picker, and a message composer. Provider requests run in a background thread so they do not block the interface. Use **Install model** to enter an Ollama model name and confirm before the download starts. The installer displays Ollama progress and offers cancellation; cancellation is checked between streamed response lines, so a network read already in progress may take until the provider timeout to return. Auralith does not download models automatically. The current chat integration supports local Ollama models only.
+The PySide6 desktop app includes a dark dashboard/chat layout, navigation, an Ollama connection status, model picker, persistent local conversation history (SQLite), and a message composer. Successful user/assistant exchanges are saved locally and can be reopened from History. Provider requests run in a background thread so they do not block the interface. Use **Install model** to enter an Ollama model name and confirm before the download starts. The installer displays Ollama progress and offers cancellation; cancellation is checked between streamed response lines, so a network read already in progress may take until the provider timeout to return. Auralith does not download models automatically. The current chat integration supports local Ollama models only.
 
 ## Project direction
 
