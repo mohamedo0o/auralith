@@ -30,8 +30,8 @@ from PySide6.QtWidgets import (
 
 from auralith.ai import ChatMessage, ProviderError
 from auralith.ai.profile_runtime import OllamaProfileRuntime
-from auralith.config import ConfigStore
 from auralith.chat_history import ChatHistoryStore
+from auralith.config import ConfigStore
 
 STYLESHEET = """
 QMainWindow, QWidget#root { background: #0b1020; color: #e8ecf8; }
@@ -754,7 +754,6 @@ class MainWindow(QMainWindow):
         return card
 
     def _clear_conversation_view(self) -> None:
-        self.messages.clear()
         while self.conversation_layout.count() > 0:
             item = self.conversation_layout.takeAt(0)
             widget = item.widget()
@@ -762,6 +761,7 @@ class MainWindow(QMainWindow):
                 widget.deleteLater()
 
     def _begin_conversation(self) -> None:
+        self.messages = []
         conversation = self.history.create_conversation()
         self.current_conversation_id = conversation.id
         self._clear_conversation_view()
@@ -779,6 +779,8 @@ class MainWindow(QMainWindow):
         self._begin_conversation()
 
     def _show_history(self) -> None:
+        if self._worker is not None:
+            return
         conversations = self.history.list_conversations()
         if not conversations:
             QMessageBox.information(self, "Conversation history", "Your saved conversations will appear here.")
@@ -794,8 +796,8 @@ class MainWindow(QMainWindow):
             return
         conversation = conversations[labels.index(selected)]
         self.current_conversation_id = conversation.id
-        self.messages = self.history.get_messages(conversation.id)
         self._clear_conversation_view()
+        self.messages = self.history.get_messages(conversation.id)
         if not self.messages:
             self.conversation_layout.addStretch(1)
             self.conversation_layout.addWidget(
