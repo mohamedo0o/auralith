@@ -4,11 +4,11 @@
 
 Auralith is an early-stage Windows desktop assistant project. Its long-term goal is to combine local-first AI, user-selected model providers, permission-based screen understanding, visible computer interaction, voice, browser workflows, verified task execution, and a dedicated cybersecurity workspace.
 
-> **Development status:** Pre-alpha. The desktop app includes an Ollama connection check, local model selection, asynchronous chat wiring, and a user-confirmed model installer. The installer asks Ollama to download the exact model name entered by the user; it does not download anything automatically. Cloud providers and the other assistant capabilities are not implemented yet.
+> **Development status:** Pre-alpha. The desktop app includes an Ollama connection check, local model selection, asynchronous chat wiring, and a user-confirmed model installer. The installer offers four recommended Ollama models and requires confirmation before downloading; it does not download anything automatically. Cloud providers and the other assistant capabilities are not implemented yet.
 
 ## Current desktop preview
 
-The PySide6 desktop app includes a dark dashboard/chat layout, navigation, an Ollama connection status, model picker, persistent local conversation history (SQLite), and a message composer. Successful user/assistant exchanges are saved locally and can be reopened from History. Provider requests run in a background thread so they do not block the interface. Use **Install model** to enter an Ollama model name and confirm before the download starts. The installer displays Ollama progress and offers cancellation; cancellation is checked between streamed response lines, so a network read already in progress may take until the provider timeout to return. Auralith does not download models automatically. The current chat integration supports local Ollama models only.
+The PySide6 desktop app includes a dark dashboard/chat layout, navigation, an Ollama connection status, model picker, persistent local conversation history (SQLite), and a message composer. Successful user/assistant exchanges are saved locally in SQLite and can be reopened, renamed, or deleted from History. Provider requests run in a background thread so they do not block the interface. Use **Install model** to choose one of four recommended Ollama models and confirm before the download starts. The installer displays Ollama progress and offers cancellation; cancellation is checked between streamed response lines, so a network read already in progress may take until the provider timeout to return. Auralith does not download models automatically. The current chat integration supports local Ollama models only.
 
 ## Project direction
 
